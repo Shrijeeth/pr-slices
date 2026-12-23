@@ -1,5 +1,5 @@
 // Adapted from mattpocock/skills (MIT).
-// Parses the frontmatter of every SKILL.md and agent with `yaml`, the parser the
+// Parses the frontmatter of every SKILL.md with `yaml`, the parser the
 // `skills` installer uses, so one that would be skipped on install fails here
 // first. `claude plugin validate` passes broken YAML and missing fields.
 import { readFileSync, readdirSync } from "node:fs";
@@ -16,13 +16,9 @@ function* skillFiles(dir) {
   }
 }
 
-const agentFiles = readdirSync(join(root, "agents"))
-  .filter((name) => name.endsWith(".md"))
-  .map((name) => join(root, "agents", name));
-
 const failures = [];
 
-for (const file of [...skillFiles(join(root, "skills")), ...agentFiles]) {
+for (const file of skillFiles(join(root, "skills"))) {
   const where = relative(root, file);
   const match = readFileSync(file, "utf8").match(/^---\r?\n([\s\S]*?)\r?\n---/);
   if (!match) {
@@ -40,7 +36,7 @@ for (const file of [...skillFiles(join(root, "skills")), ...agentFiles]) {
       failures.push(`${where}: missing \`${key}\``);
     }
   }
-  const expected = basename(file) === "SKILL.md" ? basename(dirname(file)) : basename(file, ".md");
+  const expected = basename(dirname(file));
   if (data?.name && data.name !== expected) {
     failures.push(`${where}: \`name\` is "${data.name}", expected "${expected}"`);
   }
@@ -53,4 +49,4 @@ if (failures.length > 0) {
   );
   process.exit(1);
 }
-console.log("All skill and agent frontmatter is valid.");
+console.log("All skill frontmatter is valid.");

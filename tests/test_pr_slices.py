@@ -286,5 +286,18 @@ class BuildTest(Repo):
         self.assertFalse(os.path.exists(page))
 
 
+class Manifests(unittest.TestCase):
+    def test_every_agent_sees_the_same_plugin(self):
+        def load(path):
+            with open(os.path.join(ROOT, path), encoding="utf-8") as handle:
+                return json.load(handle)
+        claude = load(".claude-plugin/plugin.json")
+        for path in ("plugin.json", "gemini-extension.json"):
+            for key in ("name", "version", "description"):
+                self.assertEqual(load(path)[key], claude[key], f"{key} in {path}")
+        self.assertEqual(load("package.json")["version"], claude["version"])
+        self.assertEqual([p["name"] for p in load(".claude-plugin/marketplace.json")["plugins"]], [claude["name"]])
+
+
 if __name__ == "__main__":
     unittest.main()

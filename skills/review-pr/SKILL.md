@@ -8,7 +8,7 @@ argument-hint: "[PR url | owner/repo#N | N | base...head]"
 
 A small change is read line by line. A large one cannot be, so slice it: look at the same change from several angles, each quick to take in. The person decides; you make that decision well informed.
 
-`<skill-dir>` is the folder holding this file. The scripts need git and Python 3.8+, and `gh` signed in for pull requests.
+`<skill-dir>` is the folder holding this file. The scripts need git and Python 3.8+, and `gh` signed in for pull requests. In a sandbox, `collect` needs network access and somewhere to write: request the access, or pass `--out` with a folder you can write to that git ignores.
 
 ## Rules, and the mistake each prevents
 
@@ -53,7 +53,7 @@ python3 <skill-dir>/scripts/pr_slices.py build <output folder>
 
 It rejects a missing summary, an unknown path, a line that does not exist or a review of an older commit. Fix the review, never the check. It also lists changed source files no test covers; treat untested risky code as a finding.
 
-**8. Hand over.** Open `index.html` for the user. Reply with the recommendation, the findings by severity, and what was not checked, in under 200 words. If the PR is already merged or closed, call the fixes follow-ups. Then invite questions: "how does X work?", "what happens if Y fails?". Answer from the code with `path:line`, and add anything new you find to the review.
+**8. Hand over.** Open `index.html` for the user, or give its full path if you cannot. Reply with the recommendation, the findings by severity, and what was not checked, in under 200 words. If the PR is already merged or closed, call the fixes follow-ups. Then invite questions: "how does X work?", "what happens if Y fails?". Answer from the code with `path:line`, and add anything new you find to the review.
 
 If the user wants only one slice ("just summarise the files", "is this tested?"), collect, answer that in chat, and skip the page.
 
