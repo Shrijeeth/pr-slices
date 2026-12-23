@@ -39,11 +39,20 @@ You need git, Python 3.8+, and the [GitHub CLI](https://cli.github.com) signed i
 
 Give it a pull request (`https://github.com/owner/repo/pull/123`) or a range (`main...my-branch`), using the command for your agent in the table above. Or ask in your own words: "this PR is huge, help me review it", "what does this branch change, and is it tested?". In Codex, always name the skill: since version 0.176 its CLI does not show the model what each skill is for. Then keep asking questions about anything on the page. After the author pushes, ask for another review, and it covers what changed.
 
+## The page is yours to arrange
+
+Everything switches live, and the page remembers it. Your place and your ticks stay put.
+
+- **Three layouts.** *Workbench* keeps every file in a sidebar beside the diff. *Guided* leads you through one slice at a time, with nothing locked. *Tabs* is the plainest.
+- **Nine looks.** *This project* is made for each repository from the brand colour in its own files, at a fixed lightness so it stays readable. The others range from plain monochrome to a Swiss railway station.
+- **Riskiest files first.** Reviewers can miss more in files they reach last: in [one experiment](https://arxiv.org/abs/2208.04259), the odds of spotting one kind of bug were 64% lower. So files with findings, open threads, no tests or large changes come first, and each says why. You can also sort by largest, tests first, part by part or A to Z.
+- **Keys.** `J` and `K` move between files, `X` marks one reviewed and opens the next, and `?` lists the rest.
+
 ## From the video to the plugin
 
 | In the video | Here |
 |---|---|
-| Does it need to be this big? Split or simplify first | A size triage by area, with lockfiles, generated files and identical copies set aside, then a decision: fits, split (with the proposed PRs) or simplify |
+| Does it need to be this big? Split or simplify first | The Overview slice: a size triage by area, with lockfiles, generated files and identical copies set aside, then a decision: fits, split (with the proposed PRs) or simplify |
 | 1. One-shot AI review comments | Existing review threads and checks are pulled in. The agent runs its own review and opens the code behind each finding |
 | 2. Interactive review: a sentence per file, then questions | The Files slice, then questions in chat, answered with `path:line` |
 | 3. Review the tests, `TESTING.md` | The Tests slice: command, what it proves, what it covers, and the changed files nothing covers |

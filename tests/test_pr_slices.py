@@ -287,6 +287,23 @@ class BuildTest(Repo):
         self.assertIn("no connection", stdout)
         self.assertRegex(stdout, r"no screenshots:\n  src/copy\.html")
 
+    def test_the_generated_look_uses_the_nearest_project_colour(self):
+        repo = os.path.join(self.out, "..", "colours")
+        put(repo, "other/style.css", ":root{--primary: #0a58ca}")
+        put(repo, "mine/deep/style.css", "/* #ff0000 */ a{color:#00ff00} :root{--accent-1:#eee;--brand:#C2410C}")
+        git(os.path.dirname(repo), "init", "-q", "colours")
+        git(repo, "add", "-A")
+        git(repo, "commit", "-qm", "x")
+        self.assertEqual(tool.brand_color(repo, "a/b", ["mine/app.py", "mine/x/y.py"]),
+                         {"color": "#c2410c", "source": "mine/deep/style.css"})
+        git(repo, "rm", "-rq", ".")
+        put(repo, "a.css", "a{color:#333}")
+        git(repo, "add", "-A")
+        git(repo, "commit", "-qm", "y")
+        fallback = tool.brand_color(repo, "a/b", ["a.css"])
+        self.assertRegex(fallback["color"], "^#[0-9a-f]{6}$")
+        self.assertIsNone(fallback["source"])
+
     def test_bad_review_writes_no_page(self):
         page = os.path.join(self.out, "index.html")
         if os.path.exists(page):

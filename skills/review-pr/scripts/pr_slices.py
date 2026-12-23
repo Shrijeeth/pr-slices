@@ -10,12 +10,13 @@ Nothing here runs code from the pull request or posts anything.
 
 import argparse
 import base64
+import hashlib
 import json
 import os
 import re
 import subprocess
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets")
 MARKER = ".pr-slices"
@@ -24,6 +25,11 @@ LINE_BY_LINE_MAX = 400
 MAX_PATCH_LINES = 3000
 MAX_IMAGE_BYTES = 5_000_000
 MAX_VIDEO_BYTES = 10_000_000
+BRAND_PATH = re.compile(r"\.(css|scss|less)$|(^|/)(index|layout|_document)\.(html|tsx|jsx)$"
+                        r"|(^|/)[^/]*(icon|logo|brand)[^/]*\.svg$|(^|/)manifest\.(json|webmanifest)$", re.IGNORECASE)
+BRAND_COLOR = re.compile(r"(?:theme-color[^>]{0,40}|theme_color\W{1,5}|--[\w-]*(?:brand|primary|accent)[\w-]*\s*:\s*)"
+                         r"#([0-9a-f]{6}|[0-9a-f]{3})\b", re.IGNORECASE)
+ANY_COLOR = re.compile(r"#([0-9a-f]{6}|[0-9a-f]{3})\b", re.IGNORECASE)
 SCREEN_PATH = re.compile(r"\.(html?|css|scss|sass|less|jsx|tsx|vue|svelte|astro|xaml|storyboard|xib|swiftui)$", re.IGNORECASE)
 
 LOCKFILES = {
@@ -530,6 +536,34 @@ def data_url(path, kind):
         return f"data:{kind};base64,{base64.b64encode(handle.read()).decode()}"
 
 
+def vivid(values):
+    """The colours that are not grey, as #rrggbb."""
+    for value in values:
+        value = (value if len(value) == 6 else "".join(c * 2 for c in value)).lower()
+        parts = [int(value[n:n + 2], 16) for n in (0, 2, 4)]
+        if max(parts) - min(parts) > 60:
+            yield "#" + value
+
+
+def brand_color(checkout, repo, changed):
+    """The project's own colour, for the look the page makes for it, and the file it came from.
+
+    Files near the change come first, because one repository can hold many projects."""
+    near = os.path.commonpath([os.path.dirname(path) for path in changed]).split("/") if changed else []
+    names = [n for n in text(["git", "ls-tree", "-r", "--name-only", "-z", "HEAD"], cwd=checkout).split("\0")
+             if BRAND_PATH.search(n) and not GENERATED_PATH.search(n)]
+    icons = [n for n in names if n.lower().endswith(".svg")]
+    for paths, pattern in ((names, BRAND_COLOR), (icons, ANY_COLOR)):
+        for name in sorted(paths, key=lambda n: (-len(os.path.commonprefix([near, n.split("/")])), n.count("/"), n))[:200]:
+            full = inside(checkout, name)
+            if full and os.path.isfile(full) and os.path.getsize(full) < 200_000:
+                with open(full, encoding="utf-8", errors="replace") as handle:
+                    found = Counter(vivid(pattern.findall(handle.read()))).most_common(1)
+                if found:
+                    return {"color": found[0][0], "source": name}
+    return {"color": "#" + hashlib.sha256(repo.encode()).hexdigest()[:6], "source": None}
+
+
 def in_diff(finding, known):
     item, line = known.get(finding["path"]), finding.get("line")
     return bool(item and line and any(start <= line < start + count for start, count in item["hunks"]))
@@ -583,6 +617,8 @@ def page_data(review, facts, out):
         "review": {**review, "screens": screens, "edges": review.get("edges") or [],
                    "findings": [{**f, "in_diff": in_diff(f, known)} for f in review["findings"]]},
         "files": files,
+        "brand": brand_color(os.path.join(out, "checkout"), facts["repo"], list(known)),
+        "visual": [f["path"] for f in facts["files"] if SCREEN_PATH.search(f["path"]) and needs_reading(f)],
         "uncovered": [f["path"] for f in facts["files"]
                       if f["kind"] == "source" and needs_reading(f) and f["status"] != "D" and f["path"] not in covered],
     }
@@ -613,10 +649,9 @@ def build(args):
     if loose:
         print("files on the map with no connection (add the ones you saw in the code):")
         print("\n".join("  " + path for path in loose))
-    visual = [f["path"] for f in facts["files"] if SCREEN_PATH.search(f["path"]) and needs_reading(f)]
-    if visual and not review.get("screens"):
+    if data["visual"] and not review.get("screens"):
         print("these files can change what a user sees, but there are no screenshots:")
-        print("\n".join("  " + path for path in visual))
+        print("\n".join("  " + path for path in data["visual"]))
     if data["uncovered"]:
         print("source files no listed test covers:")
         print("\n".join("  " + path for path in data["uncovered"]))
