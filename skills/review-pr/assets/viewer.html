@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; media-src data:">
 <title>PR review</title>
 <style>
 :root{
@@ -61,7 +61,7 @@ aside{position:sticky;top:44px;height:calc(100vh - 44px);overflow:auto;border-le
 .diff i{font-style:normal;color:var(--soft);text-align:right;padding-right:10px;user-select:none}
 .diff .a{background:var(--rind-wash)} .diff .d{background:var(--flesh-wash)} .diff .h{color:var(--soft);background:var(--wash)} .diff .hit{background:var(--amber-wash);box-shadow:inset 4px 0 var(--amber)}
 .shots{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start} .shots figure{margin:0;flex:0 1 auto;max-width:min(100%,460px)}
-.shots img{display:block;max-width:100%;max-height:560px;border:1px solid var(--line);border-radius:6px} figcaption{margin-top:8px} figcaption ul,.dots{padding-left:18px}
+.shots img,.shots video{display:block;max-width:100%;max-height:560px;border:1px solid var(--line);border-radius:6px} .shots .zoom{cursor:zoom-in} .shots .zoom[aria-expanded=true]{cursor:zoom-out} .shots .zoom[aria-expanded=true] img{max-height:none} .shots figure:has([aria-expanded=true]){flex-basis:100%;max-width:100%} .shots h4{margin:14px 0 6px;font-size:13px;color:var(--soft);font-weight:500} figcaption{margin:4px 0 8px} figcaption ul,.dots{padding-left:18px}
 .player{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:18px}
 .btn{border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:6px 14px} .btn:hover{border-color:var(--rind)} .btn.main{background:var(--rind);color:var(--bg);border-color:var(--rind);font-weight:600;min-width:84px;text-align:center}
 .para{display:block;width:100%;padding:10px 14px;border-radius:6px;max-width:74ch;line-height:1.65} .para:hover{background:var(--wash)} .para.on{background:var(--rind-wash)}
@@ -247,8 +247,19 @@ function tests() {
       ? el("ul.rows", {}, uncovered.map(p => el("li", {}, fileLink(p)))) : none("None.")),
   ];
 }
-const screens = () => [el("div.shots", {}, review.screens.map(s => el("figure", {}, el("img", {src: s.image, alt: s.name + " screenshot"}),
-  el("figcaption", {}, el("h3", {}, s.name), s.issues.length ? el("ul", {}, s.issues.map(i => el("li", {}, rich(i)))) : none("No issues seen.")))))];
+function shot(s) {
+  const zoom = el("button.zoom", {"aria-expanded": "false", "aria-label": `${s.name}: full size`,
+    onclick: () => zoom.setAttribute("aria-expanded", String(zoom.getAttribute("aria-expanded") !== "true"))},
+    el("img", {src: s.image, alt: s.name + " screenshot"}));
+  return el("figure", {}, el("h3", {}, s.name),
+    el("figcaption", {}, s.issues.length ? el("ul", {}, s.issues.map(i => el("li", {}, rich(i)))) : none("No issues seen.")),
+    el("h4", {}, "Whole page. Click to enlarge."), zoom,
+    s.video && el("h4", {}, "Recording"),
+    s.video && el("video", {src: s.video, controls: true, muted: true, playsInline: true, preload: "metadata", "aria-label": s.name + " recording"}));
+}
+const screens = () => review.screens.length ? [el("div.shots", {}, review.screens.map(shot)),
+  none("Screenshots and recordings catch layout problems, not everything. Click through the change yourself before approving.")]
+  : [el("div.prose", {}, el("h2", {}, "No screenshots"), el("p", {}, rich(review.no_screens)))];
 
 // ---------- listen: the browser's own on-device voices ----------
 let playing = false, para = 0, rate = 1, turn = 0;
@@ -332,7 +343,7 @@ addEventListener("keydown", e => { if (e.key === "Escape" && !$("peek").hidden) 
 
 // ---------- tabs ----------
 const SLICES = [["Scope", scope], ["Map", map], ["Files", fileList, toRead.length], ["Findings", findings, review.findings.length],
-  ["Tests", tests, review.tests.length], ...(review.screens.length ? [["Screens", screens, review.screens.length]] : []), ["Listen", listen]];
+  ["Tests", tests, review.tests.length], ["Screens", screens, review.screens.length], ["Listen", listen]];
 function show(name) {
   for (const [n] of SLICES) {
     $("tab-" + n).setAttribute("aria-selected", n === name); $("tab-" + n).tabIndex = n === name ? 0 : -1; $("s-" + n).hidden = n !== name;

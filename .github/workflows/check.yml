@@ -35,3 +35,8 @@ jobs:
 
       - name: Script tests
         run: npm test
+
+      - name: Recorder test
+        run: |
+          npx playwright install ffmpeg
+          npm run test:capture

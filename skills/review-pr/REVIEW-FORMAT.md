@@ -30,7 +30,8 @@ Write this file in the folder `collect` made. Paths are always full repository p
     "verifies": ["An expired token is refused"],
     "covers": ["src/a.py"]
   }],
-  "screens": [{"name": "Phone, 390 px", "image": "screens/phone.png", "issues": ["The bar covers the total"]}],
+  "screens": [{"name": "Phone, 390 px", "image": "screens/phone.png", "video": "screens/phone.webm", "issues": ["The bar covers the total"]}],
+  "no_screens": "Only when screens is empty: why. No user interface changed.",
   "listen": ["One spoken paragraph."],
   "not_checked": ["The migration was not run against real data."]
 }
@@ -44,6 +45,8 @@ Write this file in the folder `collect` made. Paths are always full repository p
 | `severity` | `high`: data loss, a security hole, or a broken main path. `medium`: wrong in a case that will happen. `low`: worth fixing, harmless today. Leave out style. |
 | `line` | A line of the file at the head commit. Leave it out for deleted files or whole-file points. |
 | `covers` | Changed files whose behaviour the assertions would catch breaking. Fill it in even for `not run`: it says what the tests are for, and `result` says whether they ran. |
-| `split`, `edges`, `screens` | Optional, except that `split` is required when the decision is `split`. |
+| `screens` | One per size, from `capture.mjs`, with what the critics saw and you confirmed. `video` is optional. |
+| `no_screens` | Give this or `screens`, never both. The page shows the reason, so be exact: "No user interface changed", or "The user asked not to run the app". |
+| `split`, `edges` | Optional, except that `split` is required when the decision is `split`. `build` lists the files on the map with no edge: connect the ones you saw connected in the code. |
 | `listen` | Four to eight paragraphs of two to four sentences, for someone not looking at a screen: what it is, how it flows, what to worry about, what you suggest. No code symbols or paths; say "the fetch script". |
 | `not_checked` | Everything skimmed, skipped or not run. Use `[]` only when it is true. |

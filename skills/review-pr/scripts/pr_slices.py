@@ -23,6 +23,8 @@ MARKER = ".pr-slices"
 LINE_BY_LINE_MAX = 400
 MAX_PATCH_LINES = 3000
 MAX_IMAGE_BYTES = 5_000_000
+MAX_VIDEO_BYTES = 10_000_000
+SCREEN_PATH = re.compile(r"\.(html?|css|scss|sass|less|jsx|tsx|vue|svelte|astro|xaml|storyboard|xib|swiftui)$", re.IGNORECASE)
 
 LOCKFILES = {
     "package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml", "bun.lock", "bun.lockb",
@@ -357,7 +359,7 @@ RESULTS = ("passed", "failed", "not run")
 SHAPE = {  # field: (type, required)
     "head": (str, True), "summary": (str, True), "recommendation": (str, True), "scope": (dict, True),
     "files": (dict, True), "layers": (list, True), "edges": (list, False), "findings": (list, True),
-    "tests": (list, True), "screens": (list, False), "listen": (list, True), "not_checked": (list, True),
+    "tests": (list, True), "screens": (list, False), "no_screens": (str, False), "listen": (list, True), "not_checked": (list, True),
 }
 ITEMS = {  # list field: {item field: (type, required)}
     "layers": {"name": (str, True), "files": (list, True)},
@@ -366,7 +368,7 @@ ITEMS = {  # list field: {item field: (type, required)}
                  "title": (str, True), "detail": (str, True)},
     "tests": {"suite": (str, True), "command": (str, True), "result": (str, True), "verifies": (list, True),
               "covers": (list, True)},
-    "screens": {"name": (str, True), "image": (str, True), "issues": (list, True)},
+    "screens": {"name": (str, True), "image": (str, True), "video": (str, False), "issues": (list, True)},
 }
 
 
@@ -477,6 +479,14 @@ def check_review(review, facts, out):
             errors.append(f"screens[{n}]: {screen['image']!r} is not a PNG, JPEG or WebP inside {out}")
         elif os.path.getsize(full) > MAX_IMAGE_BYTES:
             errors.append(f"screens[{n}]: {screen['image']!r} is over {MAX_IMAGE_BYTES // 1_000_000} MB")
+        if screen.get("video") is not None:
+            full = inside(out, screen["video"])
+            if not full or not os.path.isfile(full) or not video_type(full):
+                errors.append(f"screens[{n}]: {screen['video']!r} is not a WebM or MP4 inside {out}")
+            elif os.path.getsize(full) > MAX_VIDEO_BYTES:
+                errors.append(f"screens[{n}]: {screen['video']!r} is over {MAX_VIDEO_BYTES // 1_000_000} MB")
+    if bool(review.get("screens")) == bool((review.get("no_screens") or "").strip()):
+        errors.append("give either `screens`, or `no_screens` with the reason there are none")
     return errors
 
 
@@ -505,6 +515,19 @@ def image_type(path):
     if head.startswith(b"\xff\xd8\xff"):
         return "image/jpeg"
     return "image/webp" if head[:4] == b"RIFF" and head[8:12] == b"WEBP" else None
+
+
+def video_type(path):
+    with open(path, "rb") as handle:
+        head = handle.read(12)
+    if head.startswith(b"\x1aE\xdf\xa3"):
+        return "video/webm"
+    return "video/mp4" if head[4:8] == b"ftyp" else None
+
+
+def data_url(path, kind):
+    with open(path, "rb") as handle:
+        return f"data:{kind};base64,{base64.b64encode(handle.read()).decode()}"
 
 
 def in_diff(finding, known):
@@ -551,10 +574,9 @@ def page_data(review, facts, out):
         })
     screens = []
     for screen in review.get("screens") or []:
-        full = inside(out, screen["image"])
-        with open(full, "rb") as handle:
-            data = base64.b64encode(handle.read()).decode()
-        screens.append({**screen, "image": f"data:{image_type(full)};base64,{data}"})
+        image, video = inside(out, screen["image"]), screen.get("video") and inside(out, screen["video"])
+        screens.append({**screen, "image": data_url(image, image_type(image)),
+                        "video": data_url(video, video_type(video)) if video else None})
     return {
         "pr": {k: facts[k] for k in ("repo", "url", "title", "author", "state", "base_name", "head_name", "head",
                                      "threads", "checks")},
@@ -586,6 +608,15 @@ def build(args):
         draft = github_review(review, facts)
         write_json(os.path.join(out, "github-review.json"), draft)
         print(f"wrote {os.path.join(out, 'github-review.json')} ({len(draft['comments'])} inline comments, not posted)")
+    linked = {edge[end] for edge in data["review"]["edges"] for end in ("from", "to")}
+    loose = [path for layer in review["layers"] for path in layer["files"] if path not in linked]
+    if loose:
+        print("files on the map with no connection (add the ones you saw in the code):")
+        print("\n".join("  " + path for path in loose))
+    visual = [f["path"] for f in facts["files"] if SCREEN_PATH.search(f["path"]) and needs_reading(f)]
+    if visual and not review.get("screens"):
+        print("these files can change what a user sees, but there are no screenshots:")
+        print("\n".join("  " + path for path in visual))
     if data["uncovered"]:
         print("source files no listed test covers:")
         print("\n".join("  " + path for path in data["uncovered"]))

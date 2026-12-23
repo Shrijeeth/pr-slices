@@ -48,11 +48,11 @@ Give it a pull request (`https://github.com/owner/repo/pull/123`) or a range (`m
 | 2. Interactive review: a sentence per file, then questions | The Files slice, then questions in chat, answered with `path:line` |
 | 3. Review the tests, `TESTING.md` | The Tests slice: command, what it proves, what it covers, and the changed files nothing covers |
 | 4. Architecture graph and diff viewer | The Map slice: files in layers, laid out automatically, each opening its diff |
-| 5. Visual QA by critics at several screen sizes | Phone, tablet and desktop screenshots, each inspected by a separate critic, in a subagent where your agent has them |
+| 5. Visual QA by critics at several screen sizes | The Screens slice: screenshots and a recording at phone, tablet and desktop size, each inspected by a separate critic, in a subagent where your agent has them |
 | 6. Audio review | The Listen slice, read by your browser's on-device voices at 0.8× to 1.8× |
 | Match the testing to the app | [VERIFY.md](skills/review-pr/VERIFY.md): interfaces, command-line tools, data, services, libraries, infrastructure |
 
-Two things in the video are left out: recording video of the running app, and rendering the walkthrough as an MP4. The skill points to video skills for the second.
+One thing in the video is left out: rendering the walkthrough as an MP4. The skill points to video skills for that.
 
 ## What it will not do
 

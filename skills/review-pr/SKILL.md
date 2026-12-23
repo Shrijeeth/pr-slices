@@ -43,7 +43,7 @@ It prints a size triage and the output folder, which holds `pr.json` (files, che
 
 **5. Map the tests.** For each suite: the command, what it verifies in plain words, and which changed files it covers. Read the assertions: a test that mocks the thing it names covers nothing. Pick checks to suit the kind of app ([VERIFY.md](VERIFY.md)).
 
-**6. Look at the screen,** if the change affects a UI and you may run it. Take phone, tablet and desktop screenshots and have separate critics inspect them ([VERIFY.md](VERIFY.md#user-interfaces)).
+**6. Look at the screen.** If the change can alter anything a user sees, do not skip this: ask to run it (rule 3), record it at phone, tablet and desktop size, and have separate critics inspect the result ([VERIFY.md](VERIFY.md#user-interfaces)). If there is no UI, or the user says no, give the reason in `no_screens`.
 
 **7. Build.** Write `review.json` in the output folder, following [REVIEW-FORMAT.md](REVIEW-FORMAT.md), then:
 
@@ -51,7 +51,7 @@ It prints a size triage and the output folder, which holds `pr.json` (files, che
 python3 <skill-dir>/scripts/pr_slices.py build <output folder>
 ```
 
-It rejects a missing summary, an unknown path, a line that does not exist or a review of an older commit. Fix the review, never the check. It also lists changed source files no test covers; treat untested risky code as a finding.
+It rejects a missing summary, an unknown path, a line that does not exist or a review of an older commit. Fix the review, never the check. It also lists changed source files no test covers, visual changes with no screenshots, and map files with no connection. Treat untested risky code as a finding, and close the other gaps or say why not.
 
 **8. Hand over.** Open `index.html` for the user, or give its full path if you cannot. Reply with the recommendation, the findings by severity, and what was not checked, in under 200 words. If the PR is already merged or closed, call the fixes follow-ups. Then invite questions: "how does X work?", "what happens if Y fails?". Answer from the code with `path:line`, and add anything new you find to the review.
 

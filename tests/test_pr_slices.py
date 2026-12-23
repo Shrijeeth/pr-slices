@@ -96,7 +96,7 @@ class Repo(unittest.TestCase):
                           "title": "T", "detail": "D"}],
             "tests": [{"suite": "tests/test_app.py", "command": "pytest", "result": "not run", "verifies": ["v"],
                        "covers": ["src/app.py"]}],
-            "listen": ["Hello."], "not_checked": [],
+            "no_screens": "No user interface changed.", "listen": ["Hello."], "not_checked": [],
         }
         base = copy.deepcopy(base)
         base.update(changes)
@@ -226,6 +226,8 @@ class ReviewTest(Repo):
             "`listen` must be list": {"listen": "text"},
             "listen: item 1 must be text": {"listen": [1]},
             "is not a PNG": {"screens": [{"name": "Phone", "image": "../app/logo.png", "issues": []}]},
+            "is not a WebM": {"screens": [{"name": "Phone", "image": "a.png", "video": "../app/logo.png", "issues": []}]},
+            "give either `screens`": {"no_screens": " "},
         }
         for expected, change in cases.items():
             with self.subTest(expected):
@@ -260,8 +262,10 @@ class BuildTest(Repo):
 
     def test_page_holds_the_data_and_nothing_can_break_out(self):
         put(self.out, "screens/phone.png", PNG)
+        put(self.out, "screens/phone.webm", b"\x1aE\xdf\xa3" + b"\0" * 20)
         code, stdout, stderr = self.build(self.review(
-            summary=HOSTILE, screens=[{"name": "Phone", "image": "screens/phone.png", "issues": []}]))
+            summary=HOSTILE, no_screens=None,
+            screens=[{"name": "Phone", "image": "screens/phone.png", "video": "screens/phone.webm", "issues": []}]))
         self.assertEqual(code, 0, stderr)
         with open(os.path.join(self.out, "index.html"), encoding="utf-8") as handle:
             page = handle.read()
@@ -270,11 +274,18 @@ class BuildTest(Repo):
         data = json.loads(page.split('id="data">')[1].split("</script>")[0])
         self.assertEqual(data["review"]["summary"], HOSTILE)
         self.assertTrue(data["review"]["screens"][0]["image"].startswith("data:image/png;base64,"))
+        self.assertTrue(data["review"]["screens"][0]["video"].startswith("data:video/webm;base64,"))
         files = {f["path"]: f for f in data["files"]}
         self.assertEqual(files["yarn.lock"]["patch"], [])
         self.assertTrue(files["src/app.py"]["patch"][0].startswith("@@"))
         self.assertEqual(data["uncovered"], ["src/copy.html", "src/new ünï.py"])
         self.assertIn("src/copy.html", stdout)
+
+    def test_build_points_out_missing_pictures_and_connections(self):
+        code, stdout, stderr = self.build(self.review(edges=[]))
+        self.assertEqual(code, 0, stderr)
+        self.assertIn("no connection", stdout)
+        self.assertRegex(stdout, r"no screenshots:\n  src/copy\.html")
 
     def test_bad_review_writes_no_page(self):
         page = os.path.join(self.out, "index.html")
