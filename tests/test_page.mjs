@@ -114,7 +114,7 @@ test("a file can be reviewed from the keyboard, and is remembered", async () => 
 });
 
 test("a slice is never hidden behind an open diff", async () => {
-  for (const width of [390, 1100]) {
+  for (const width of [390, 1100, 1300]) {
     const { tab } = await open({ width });
     await tab.locator("#start button").click();
     await tab.evaluate(() => document.querySelector("#tab-Map").click());

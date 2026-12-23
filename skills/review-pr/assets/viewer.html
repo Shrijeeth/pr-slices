@@ -173,7 +173,7 @@ body:not([data-view=workbench]) #peek{top:var(--bar,0px);height:calc(100dvh - va
   #tabs button:not([aria-selected=true]):hover,#list button:not([aria-current=true]):hover,.tool:hover{background:color-mix(in srgb,var(--rail-ink) 11%,transparent)} [data-look=script] #list button:not([aria-current=true]):hover{background:color-mix(in srgb,var(--part,#eee) 84%,#000)}
   .need button:hover,.para:hover,.close:hover{background:var(--wash)} .need button:hover .go{transform:translateX(3px)} .need .go{transition:transform .16s var(--out)} .link:hover{text-decoration-color:currentColor} .btn:hover:not(:disabled){border-color:var(--accent)} .btn.main:hover:not(:disabled){background:color-mix(in srgb,var(--accent) 88%,var(--bg))} .node:hover{border-color:var(--accent)}
 }
-@media (max-width:1180px){body[data-view=workbench] #app.open{grid-template-columns:270px minmax(0,1fr)} body[data-view=workbench] #app.open main{display:none}}
+@media (max-width:1320px){body[data-view=workbench] #app.open{grid-template-columns:270px minmax(0,1fr)} body[data-view=workbench] #app.open main{display:none}}
 @media (max-width:900px){
   #app,#app.open,body[data-view] #app,body[data-view] #app.open{display:block} #app.open main{display:block!important}
   body[data-view] #rail{position:sticky;top:calc(-1*var(--fold,0px));z-index:4;height:auto;display:flex;flex-direction:column;align-items:stretch} #queue{display:none!important} body[data-view] #head{padding:16px 16px 0} body[data-view=workbench][data-look=swiss] #head,body[data-look=swiss][data-view] #head{padding-right:98px} body[data-view] #tools{padding:12px 16px 4px} body[data-view] #tools{flex-wrap:nowrap} .seg{flex:1 1 auto} .tool{flex:0 0 auto} .tool.keys,.seg label:has([value=tabs]:not(:checked)),.seg:has([value=tabs]:checked) label:has([value=workbench]){display:none} body[data-view] .meter{max-width:none} .seg label,.tool,.btn,#tabs button,.choices label,.close{min-height:44px} 
@@ -636,7 +636,7 @@ function drawNext() {
 function show(name) {
   slice = name;
   // Where the diff covers the slice, choosing a slice puts the diff away.
-  if (!$("peek").hidden && innerWidth <= (document.body.dataset.view === "workbench" ? 1180 : 900)) closePeek({focus: false});
+  if (!$("peek").hidden && innerWidth <= (document.body.dataset.view === "workbench" ? 1320 : 900)) closePeek({focus: false});
   SLICES.forEach(([n]) => {
     const on = n === name, tab = $("tab-" + n);
     tab.setAttribute("aria-selected", String(on)); tab.tabIndex = on ? 0 : -1; $("s-" + n).hidden = !on;

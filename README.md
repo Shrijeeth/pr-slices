@@ -2,9 +2,9 @@
 
 A coding-agent plugin for reviewing pull requests that are too large to read line by line. Your agent looks at the change from several angles and puts them on one offline page: scope, architecture map with diffs, a sentence per file, findings, tests, screenshots, and a version you can listen to. You make the decision.
 
-[![Walkthrough of a review page: scope, map with diffs, files, a finding opened at its line, tests, and the listen tab](docs/demo.gif)](https://shrijeeth.github.io/pr-slices/)
+[![Walkthrough of a review page: the verdict, a finding opened at its line, the map, screens at each size, and switching looks and layouts](docs/demo.gif)](https://shrijeeth.github.io/pr-slices/)
 
-**[Open this review yourself](https://shrijeeth.github.io/pr-slices/)**, no install needed. GitHub Copilot wrote it with this plugin, for [a real pull request](https://github.com/Shrijeeth/shrijeeth-skills/pull/2) of 13 files and about 1,100 lines. The one bug it reports was then reproduced by hand.
+**[Open this review yourself](https://shrijeeth.github.io/pr-slices/)**, no install needed. It is this plugin's review of [its own redesign](https://github.com/Shrijeeth/pr-slices/pull/6), just before the fixes it led to: ten findings, tests that were run, and phone, tablet and desktop screens checked by separate critics.
 
 It follows the workflow in [How to review AI-generated code (6-Step Guide)](https://www.youtube.com/watch?v=otF2zoef_b4) by YK Sugi (Google Cloud Tech), who compares a large pull request to a watermelon: too big to eat whole, so slice it in a few different ways.
 
