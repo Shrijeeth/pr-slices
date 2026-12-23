@@ -2,6 +2,10 @@
 
 A coding-agent plugin for reviewing pull requests that are too large to read line by line. Your agent looks at the change from several angles and puts them on one offline page: scope, architecture map with diffs, a sentence per file, findings, tests, screenshots, and a version you can listen to. You make the decision.
 
+[![Walkthrough of a review page: scope, map with diffs, files, a finding opened at its line, tests, and the listen tab](docs/demo.gif)](https://shrijeeth.github.io/pr-slices/)
+
+**[Open this review yourself](https://shrijeeth.github.io/pr-slices/)**, no install needed. GitHub Copilot wrote it with this plugin, for [a real pull request](https://github.com/Shrijeeth/shrijeeth-skills/pull/2) of 13 files and about 1,100 lines. The one bug it reports was then reproduced by hand.
+
 It follows the workflow in [How to review AI-generated code (6-Step Guide)](https://www.youtube.com/watch?v=otF2zoef_b4) by YK Sugi (Google Cloud Tech), who compares a large pull request to a watermelon: too big to eat whole, so slice it in a few different ways.
 
 ## Install
@@ -17,6 +21,9 @@ Every agent gets the same skill. Only the install command differs.
 | Gemini CLI | `gemini extensions install https://github.com/Shrijeeth/pr-slices` | Ask for a review of the PR |
 | Devin CLI | `devin plugins install Shrijeeth/pr-slices` | `/pr-slices:review-pr <PR url>` |
 | Cursor | `npx skills add Shrijeeth/pr-slices -a cursor` | Ask for a review of the PR |
+| OpenClaw | `npx skills add Shrijeeth/pr-slices -a openclaw -g` | Ask for a review of the PR |
+
+Full reviews have been run in Claude Code and Copilot CLI. In Codex, Antigravity, Gemini CLI and OpenClaw, only the install has been tested. Devin's plugin install and loading the skill in Cursor have not been tested. If you try one, please [say how it went](https://github.com/Shrijeeth/pr-slices/issues).
 
 Google replaced Gemini CLI with Antigravity CLI in June 2026, so prefer Antigravity if you are choosing between them.
 

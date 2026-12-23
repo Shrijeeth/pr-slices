@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>pr-slices</title>
+  <g id="whole">
+    <path d="M240 272V48A224 224 0 1 0 464 272Z" fill="#1f6b3f"/>
+    <path d="M240 272V84A188 188 0 1 0 428 272Z" fill="#e2f0e6"/>
+    <path d="M240 272V106A166 166 0 1 0 406 272Z" fill="#d63f4b"/>
+  </g>
+  <g id="slice" transform="translate(32 -32)">
+    <path d="M240 272V48A224 224 0 0 1 464 272Z" fill="#1f6b3f"/>
+    <path d="M240 272V84A188 188 0 0 1 428 272Z" fill="#e2f0e6"/>
+    <path d="M240 272V106A166 166 0 0 1 406 272Z" fill="#d63f4b"/>
+  </g>
+  <g fill="#2a1516">
+    <ellipse cx="160" cy="222" rx="13" ry="20" transform="rotate(-50 160 222)"/>
+    <ellipse cx="160" cy="330" rx="13" ry="20" transform="rotate(45 160 330)"/>
+    <ellipse cx="250" cy="372" rx="13" ry="20"/>
+    <ellipse cx="330" cy="318" rx="13" ry="20" transform="rotate(-55 330 318)"/>
+    <ellipse cx="340" cy="172" rx="13" ry="20" transform="rotate(45 340 172)"/>
+  </g>
+</svg>
