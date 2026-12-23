@@ -59,7 +59,7 @@ If the user wants only one slice ("just summarise the files", "is this tested?")
 
 ## After the author pushes
 
-Run `collect` again. It lists the files changed since last time. Re-review those, check each earlier finding, set `head` in `review.json` to the new commit, and build.
+Run `collect` again. Check that the commit it prints is the new one: GitHub can take a few seconds after a push. It lists the files changed since last time. Re-review those, check each earlier finding, set `head` in `review.json` to the new commit, and build.
 
 ## Posting to GitHub
 

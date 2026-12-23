@@ -285,6 +285,7 @@ def print_triage(facts, out):
     read = [f for f in files if needs_reading(f)]
     lines = sum(map(churn, read))
     print(f"{facts['repo']} {facts['title']!r} by {facts['author']} [{facts['state']}]")
+    print(f"at commit {facts['head'][:7]}")
     print(f"{len(files)} files, +{sum(f['added'] for f in files)} -{sum(f['deleted'] for f in files)}; "
           f"{lines} lines in {len(read)} files need reading")
     skipped = [f for f in files if not needs_reading(f)]

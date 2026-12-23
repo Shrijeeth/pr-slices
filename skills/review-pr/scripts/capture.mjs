@@ -38,14 +38,17 @@ async function scrollThrough(page, moment) {
 }
 
 async function capture(browser, name, [width, height], url, folder, steps) {
-  const viewport = { width, height }, facts = { name, errors: [], failed: [], moments: 0 };
+  const viewport = { width, height };
+  // Recordings go inside the page, so they are no wider than 800 pixels. The pictures keep full size.
+  const shrink = Math.min(1, 800 / width), size = { width: 2 * Math.round(width * shrink / 2), height: 2 * Math.round(height * shrink / 2) };
+  const facts = { name, errors: [], failed: [], moments: 0 };
   const watch = (page) => {
     page.on("pageerror", (error) => facts.errors.push(error.message));
     page.on("console", (message) => message.type() === "error" && facts.errors.push(message.text()));
     page.on("requestfailed", (request) => facts.failed.push(request.url()));
     page.on("response", (reply) => reply.status() >= 400 && facts.failed.push(`${reply.status()} ${reply.url()}`));
   };
-  const context = await browser.newContext({ viewport, hasTouch: name !== "desktop", recordVideo: { dir: folder, size: viewport } });
+  const context = await browser.newContext({ viewport, hasTouch: name !== "desktop", recordVideo: { dir: folder, size } });
   const page = await context.newPage();
   watch(page);
   try {
