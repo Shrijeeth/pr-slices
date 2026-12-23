@@ -1,0 +1,16 @@
+{
+  "name": "pr-slices",
+  "owner": {
+    "name": "Shrijeeth S",
+    "url": "https://github.com/Shrijeeth"
+  },
+  "description": "Slice-by-slice pull request review for coding agents.",
+  "plugins": [
+    {
+      "name": "pr-slices",
+      "source": "./",
+      "description": "Review pull requests too large to read line by line, from several angles, on one offline page.",
+      "category": "engineering"
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+# Matching checks to the kind of app
+
+Everything here runs the pull request's code, so rule 3 applies: ask first unless the user wrote it. Run from a copy the user already works in, or from `checkout/`, which is disposable: leftovers there do no harm.
+
+| The change is in | Check it with | Look for |
+|---|---|---|
+| A user interface | Browser tests, plus the screenshots below | Overlaps, cut-off text, empty, loading and error states |
+| A command-line tool | The real command, driven in `tmux` when it is interactive | Exit codes, stderr, piped input, no terminal, Ctrl-C |
+| A data pipeline | Small sets of varied data, then volume | Empty input, nulls, duplicates, wrong types, non-Latin text, time zones, a re-run, 10 to 100 times the usual size |
+| An API or service | Requests against a local instance | Missing permission, bad input, a repeated request, a dependency timing out |
+| A library | A small caller that uses only the public interface | Breaking changes, defaults, errors callers can act on |
+| Prompts, agent skills or graders | The eval cases, or the prompt tried by hand with and without the change; each grader against one good and one bad answer | Instructions that conflict, a grader that passes wrong answers or fails right ones, results claimed for models that were not run |
+| Infrastructure or a migration | A plan or dry run, never an apply | Deletions, replacements, locks, a way back |
+
+If the matching tests do not exist, say which one test would catch the most and offer to write it. When the project has no guide to its tests, offer to turn your test map into a `TESTING.md`. Do not add either unasked.
+
+## Driving an interactive command-line tool
+
+```bash
+tmux new-session -d -s review -x 100 -y 30 '<command>'
+tmux send-keys -t review 'some input' Enter
+tmux capture-pane -p -t review
+tmux kill-session -t review
+```
+
+## User interfaces
+
+1. Start the app the way its README says, and note the pages and states the change affects.
+2. Capture each at three sizes. This uses the Chrome that is already installed. The first run downloads the `playwright` npm package, so ask if it is not there yet.
+
+   ```bash
+   for size in phone:390,844 tablet:820,1180 desktop:1440,900; do
+     npx -y playwright screenshot --channel chrome --viewport-size "${size#*:}" --full-page \
+       --wait-for-timeout 1000 http://localhost:3000/ "<output folder>/screens/${size%%:*}.png"
+   done
+   ```
+
+   For a state that needs clicks or a sign-in, use the project's own browser tests or your browser tools.
+3. Give each size to its own critic: the `visual-critic` agent in Claude Code, any subagent elsewhere, or yourself one image at a time. Tell it what the screen is for, not what you expect to be wrong.
+4. Check each reported issue in the image yourself, then put it in `screens`. If it traces to a changed line, add a finding too.
+5. Fix issues only on the user's own branch and when asked. Take the same screenshot again to show the fix.
+
+Screenshots miss motion, focus order and slow networks. Unless you tested those, list them in `not_checked`, and tell the user which two or three things to click through themselves.

@@ -1,0 +1,3 @@
+interface:
+  display_name: "Review PR in slices"
+  short_description: "Scope, map, findings, tests, screens and audio for one pull request"
