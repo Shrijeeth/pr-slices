@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "pr-slices",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Review pull requests too large to read line by line: check the scope, then slice the change by file, architecture, tests, findings, screens and audio, on one offline page.",
   "author": {
     "name": "Shrijeeth S",

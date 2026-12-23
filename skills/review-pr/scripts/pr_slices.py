@@ -10,12 +10,13 @@ Nothing here runs code from the pull request or posts anything.
 
 import argparse
 import base64
+import hashlib
 import json
 import os
 import re
 import subprocess
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets")
 MARKER = ".pr-slices"
@@ -23,6 +24,14 @@ MARKER = ".pr-slices"
 LINE_BY_LINE_MAX = 400
 MAX_PATCH_LINES = 3000
 MAX_IMAGE_BYTES = 5_000_000
+MAX_VIDEO_BYTES = 10_000_000
+BRAND_PATH = re.compile(r"\.(css|scss|less)$|(^|/)(index|layout|_document)\.(html|tsx|jsx)$"
+                        r"|(^|/)[^/]*(icon|logo|brand)[^/]*\.svg$|(^|/)manifest\.(json|webmanifest)$", re.IGNORECASE)
+# Repeats are bounded: this reads files from the pull request, and one could be written to make an open search crawl.
+BRAND_COLOR = re.compile(r"(?:theme-color[^>]{0,40}|theme_color\W{1,5}|--[\w-]{0,40}(?:brand|primary|accent)[\w-]{0,40}\s{0,9}:\s{0,9})"
+                         r"#([0-9a-f]{6}|[0-9a-f]{3})\b", re.IGNORECASE)
+ANY_COLOR = re.compile(r"#([0-9a-f]{6}|[0-9a-f]{3})\b", re.IGNORECASE)
+SCREEN_PATH = re.compile(r"\.(html?|css|scss|sass|less|jsx|tsx|vue|svelte|astro|xaml|storyboard|xib|swiftui)$", re.IGNORECASE)
 
 LOCKFILES = {
     "package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml", "bun.lock", "bun.lockb",
@@ -277,6 +286,7 @@ def print_triage(facts, out):
     read = [f for f in files if needs_reading(f)]
     lines = sum(map(churn, read))
     print(f"{facts['repo']} {facts['title']!r} by {facts['author']} [{facts['state']}]")
+    print(f"at commit {facts['head'][:7]}")
     print(f"{len(files)} files, +{sum(f['added'] for f in files)} -{sum(f['deleted'] for f in files)}; "
           f"{lines} lines in {len(read)} files need reading")
     skipped = [f for f in files if not needs_reading(f)]
@@ -357,7 +367,7 @@ RESULTS = ("passed", "failed", "not run")
 SHAPE = {  # field: (type, required)
     "head": (str, True), "summary": (str, True), "recommendation": (str, True), "scope": (dict, True),
     "files": (dict, True), "layers": (list, True), "edges": (list, False), "findings": (list, True),
-    "tests": (list, True), "screens": (list, False), "listen": (list, True), "not_checked": (list, True),
+    "tests": (list, True), "screens": (list, False), "no_screens": (str, False), "listen": (list, True), "not_checked": (list, True),
 }
 ITEMS = {  # list field: {item field: (type, required)}
     "layers": {"name": (str, True), "files": (list, True)},
@@ -366,7 +376,7 @@ ITEMS = {  # list field: {item field: (type, required)}
                  "title": (str, True), "detail": (str, True)},
     "tests": {"suite": (str, True), "command": (str, True), "result": (str, True), "verifies": (list, True),
               "covers": (list, True)},
-    "screens": {"name": (str, True), "image": (str, True), "issues": (list, True)},
+    "screens": {"name": (str, True), "image": (str, True), "video": (str, False), "issues": (list, True)},
 }
 
 
@@ -477,6 +487,16 @@ def check_review(review, facts, out):
             errors.append(f"screens[{n}]: {screen['image']!r} is not a PNG, JPEG or WebP inside {out}")
         elif os.path.getsize(full) > MAX_IMAGE_BYTES:
             errors.append(f"screens[{n}]: {screen['image']!r} is over {MAX_IMAGE_BYTES // 1_000_000} MB")
+        if screen.get("video") is not None:
+            full = inside(out, screen["video"])
+            if not full or not os.path.isfile(full) or not video_type(full):
+                errors.append(f"screens[{n}]: {screen['video']!r} is not a WebM or MP4 inside {out}")
+            elif os.path.getsize(full) > MAX_VIDEO_BYTES:
+                errors.append(f"screens[{n}]: {screen['video']!r} is over {MAX_VIDEO_BYTES // 1_000_000} MB")
+    if not review["listen"]:
+        errors.append("`listen` needs at least one paragraph")
+    if bool(review.get("screens")) == bool((review.get("no_screens") or "").strip()):
+        errors.append("give either `screens`, or `no_screens` with the reason there are none")
     return errors
 
 
@@ -505,6 +525,47 @@ def image_type(path):
     if head.startswith(b"\xff\xd8\xff"):
         return "image/jpeg"
     return "image/webp" if head[:4] == b"RIFF" and head[8:12] == b"WEBP" else None
+
+
+def video_type(path):
+    with open(path, "rb") as handle:
+        head = handle.read(12)
+    if head.startswith(b"\x1aE\xdf\xa3"):
+        return "video/webm"
+    return "video/mp4" if head[4:8] == b"ftyp" else None
+
+
+def data_url(path, kind):
+    with open(path, "rb") as handle:
+        return f"data:{kind};base64,{base64.b64encode(handle.read()).decode()}"
+
+
+def vivid(values):
+    """The colours that are not grey, as #rrggbb."""
+    for value in values:
+        value = (value if len(value) == 6 else "".join(c * 2 for c in value)).lower()
+        parts = [int(value[n:n + 2], 16) for n in (0, 2, 4)]
+        if max(parts) - min(parts) > 60:
+            yield "#" + value
+
+
+def brand_color(checkout, repo, changed):
+    """The project's own colour, for the look the page makes for it, and the file it came from.
+
+    Files near the change come first, because one repository can hold many projects."""
+    near = os.path.commonpath([os.path.dirname(path) for path in changed]).split("/") if changed else []
+    names = [n for n in text(["git", "ls-tree", "-r", "--name-only", "-z", "HEAD"], cwd=checkout).split("\0")
+             if BRAND_PATH.search(n) and not GENERATED_PATH.search(n)]
+    icons = [n for n in names if n.lower().endswith(".svg")]
+    for paths, pattern in ((names, BRAND_COLOR), (icons, ANY_COLOR)):
+        for name in sorted(paths, key=lambda n: (-len(os.path.commonprefix([near, n.split("/")])), n.count("/"), n))[:200]:
+            full = inside(checkout, name)
+            if full and os.path.isfile(full) and os.path.getsize(full) < 200_000:
+                with open(full, encoding="utf-8", errors="replace") as handle:
+                    found = Counter(vivid(pattern.findall(handle.read()))).most_common(1)
+                if found:
+                    return {"color": found[0][0], "source": name}
+    return {"color": "#" + hashlib.sha256(repo.encode()).hexdigest()[:6], "source": None}
 
 
 def in_diff(finding, known):
@@ -551,16 +612,17 @@ def page_data(review, facts, out):
         })
     screens = []
     for screen in review.get("screens") or []:
-        full = inside(out, screen["image"])
-        with open(full, "rb") as handle:
-            data = base64.b64encode(handle.read()).decode()
-        screens.append({**screen, "image": f"data:{image_type(full)};base64,{data}"})
+        image, video = inside(out, screen["image"]), screen.get("video") and inside(out, screen["video"])
+        screens.append({**screen, "image": data_url(image, image_type(image)),
+                        "video": data_url(video, video_type(video)) if video else None})
     return {
         "pr": {k: facts[k] for k in ("repo", "url", "title", "author", "state", "base_name", "head_name", "head",
                                      "threads", "checks")},
         "review": {**review, "screens": screens, "edges": review.get("edges") or [],
                    "findings": [{**f, "in_diff": in_diff(f, known)} for f in review["findings"]]},
         "files": files,
+        "brand": brand_color(os.path.join(out, "checkout"), facts["repo"], list(known)),
+        "visual": [f["path"] for f in facts["files"] if SCREEN_PATH.search(f["path"]) and needs_reading(f)],
         "uncovered": [f["path"] for f in facts["files"]
                       if f["kind"] == "source" and needs_reading(f) and f["status"] != "D" and f["path"] not in covered],
     }
@@ -586,6 +648,14 @@ def build(args):
         draft = github_review(review, facts)
         write_json(os.path.join(out, "github-review.json"), draft)
         print(f"wrote {os.path.join(out, 'github-review.json')} ({len(draft['comments'])} inline comments, not posted)")
+    linked = {edge[end] for edge in data["review"]["edges"] for end in ("from", "to")}
+    loose = [path for layer in review["layers"] for path in layer["files"] if path not in linked]
+    if loose:
+        print("files on the map with no connection (add the ones you saw in the code):")
+        print("\n".join("  " + path for path in loose))
+    if data["visual"] and not review.get("screens"):
+        print("these files can change what a user sees, but there are no screenshots:")
+        print("\n".join("  " + path for path in data["visual"]))
     if data["uncovered"]:
         print("source files no listed test covers:")
         print("\n".join("  " + path for path in data["uncovered"]))

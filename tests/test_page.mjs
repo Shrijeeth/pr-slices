@@ -1,0 +1,170 @@
+// Opens the review page in Chrome with hostile and awkward data. Run: npm run test:browser
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, before, test } from "node:test";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { chromium } from "playwright";
+
+const HOSTILE = `</script><img src=x onerror="window.pwned=1"><b>x</b>`;
+const LONG = "a_very_long_name_without_any_place_to_break_".repeat(4);
+const LOOKS = ["project", "mono", "swiss", "script", "course", "proof", "gate", "atlas", "edition"];
+const paths = [...Array.from({ length: 12 }, (_, n) => `src/part${n % 3}/file${n}.py`), `src/${LONG}.py`, "src/app.html"];
+const patch = ["@@ -0,0 +1,300 @@", ...Array.from({ length: 300 }, (_, n) => `+line ${n + 1} ${n % 3 ? "" : LONG}`)];
+const review = {
+  recommendation: "approve after fixes", summary: HOSTILE, scope: { decision: "fits", reason: HOSTILE },
+  layers: [0, 1, 2].map((n) => ({ name: `Part ${n} ${HOSTILE}`, files: paths.filter((path) => path.includes(`part${n}/`)) })),
+  edges: [{ from: paths[0], to: paths[1], label: "calls" }],
+  findings: [{ severity: "high", confidence: "confirmed", path: paths[5], line: 260, title: HOSTILE, detail: LONG, in_diff: true }],
+  tests: [{ suite: "t.py", command: "run", result: "not run", verifies: [HOSTILE], covers: [paths[0]] }],
+  screens: [], no_screens: "No screen here.", listen: ["One."], not_checked: [HOSTILE],
+};
+const pr = { repo: "a/b", url: "https://example.invalid/1", title: HOSTILE, author: "me", state: "OPEN", base_name: "main", head_name: "x", head: "abc1234",
+  threads: [], checks: [{ name: "ci", result: "success" }, { name: "slow", result: "" }] };
+const page = (change = {}) => {
+  const file = (path, n) => ({ path, old_path: null, status: "A", added: 300 - n, deleted: 0, kind: "source", duplicate_of: null, summary: HOSTILE, needs_reading: true, patch, cut: 0 });
+  const data = { pr, review, files: paths.map(file), uncovered: [paths[2]], visual: ["src/app.html"], brand: { color: "#ffee00", source: HOSTILE }, ...change };
+  return readFileSync(fileURLToPath(new URL("../skills/review-pr/assets/viewer.html", import.meta.url)), "utf8")
+    .replace("__PR_SLICES_DATA__", () => JSON.stringify(data).replaceAll("<", "\\u003c"));
+};
+let browser, folder;
+before(async () => { folder = mkdtempSync(join(tmpdir(), "page-")); writeFileSync(join(folder, "a.html"), page()); browser = await chromium.launch({ channel: "chrome" }); });
+after(async () => { await browser.close(); rmSync(folder, { recursive: true, force: true }); });
+
+async function open({ width = 1440, height = 900, keep = {}, name = "a.html", scheme = "light" } = {}) {
+  const context = await browser.newContext({ viewport: { width, height }, reducedMotion: "reduce", colorScheme: scheme }), tab = await context.newPage(), errors = [];
+  tab.setDefaultTimeout(5000);
+  tab.on("pageerror", (error) => errors.push(error.message));
+  tab.on("console", (message) => message.type() === "error" && errors.push(message.text()));
+  tab.on("request", (request) => /^(http|ws)/.test(request.url()) && errors.push(`network: ${request.url()}`));
+  await tab.addInitScript((all) => { for (const [key, value] of Object.entries(all)) if (!localStorage.getItem(`pr-slices:${key}`)) localStorage.setItem(`pr-slices:${key}`, value); }, keep);
+  await tab.goto(pathToFileURL(join(folder, name)).href);
+  return { tab, errors, slices: await tab.locator("#tabs [role=tab]").evaluateAll((all) => all.map((one) => one.id)) };
+}
+
+// Text whose colour is too close to what is behind it, by the WCAG AA formula.
+const faint = () => {
+  const pen = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true });
+  const paint = (colors) => { pen.clearRect(0, 0, 1, 1); for (const color of colors) { pen.fillStyle = color; pen.fillRect(0, 0, 1, 1); } return [...pen.getImageData(0, 0, 1, 1).data]; };
+  const light = (rgb) => rgb.slice(0, 3).map((v) => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4).reduce((t, v, n) => t + v * [0.2126, 0.7152, 0.0722][n], 0);
+  const found = [], walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) {
+    const text = walk.currentNode.textContent.trim(), box = walk.currentNode.parentElement;
+    if (!text || box.closest("script,option,.hide,.skip,:disabled") || !box.checkVisibility({ opacityProperty: true }) || !box.getBoundingClientRect().width) continue;
+    const under = [];
+    for (let e = box; e; e = e.parentElement) under.unshift(getComputedStyle(e).backgroundColor);
+    const style = getComputedStyle(box), a = light(paint(["#fff", ...under, style.color])), b = light(paint(["#fff", ...under]));
+    const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    if (ratio < (parseFloat(style.fontSize) >= 24 ? 2.99 : 4.49)) found.push(`${ratio.toFixed(2)} ${box.tagName}.${box.className} ${text.slice(0, 20)}`);
+  }
+  return [...new Set(found)].slice(0, 5);
+};
+
+test("text from the pull request stays text", async () => {
+  const { tab, errors } = await open();
+  await tab.locator("#list button").first().click();
+  assert.equal(await tab.evaluate(() => window.pwned), undefined);
+  assert.equal(await tab.locator("img[src=x]").count(), 0);
+  assert.deepEqual(errors, []);
+});
+
+test("every look is readable in every slice, whatever colour the project has", async () => {
+  await Promise.all(LOOKS.flatMap((look) => (["project", "mono"].includes(look) ? ["light", "dark"] : ["light"]).map(async (scheme) => {
+    const { tab, slices } = await open({ keep: { look }, scheme });
+    await tab.locator("#list button").first().click();
+    await tab.locator(".acts .main").click();
+    for (const slice of slices) {
+      await tab.locator(`#${slice}`).click();
+      assert.deepEqual(await tab.evaluate(faint), [], `${look} ${scheme} ${slice}`);
+    }
+  })));
+});
+
+test("nothing pushes the page sideways, in any layout or size", async () => {
+  await Promise.all([390, 820, 1100, 1440].flatMap((width) => ["workbench", "guided", "tabs"].map(async (view) => {
+    const { tab, slices } = await open({ width, keep: { view } });
+    for (const slice of slices) {
+      await tab.locator(`#${slice}`).click();
+      assert.equal(await tab.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, `${view} ${width} ${slice}`);
+    }
+  })));
+});
+
+test("the riskiest file is first, and its finding opens in view even with wrapped lines", async () => {
+  for (const width of [1440, 390]) {
+    const { tab } = await open({ width });
+    if (width > 900) assert.equal(await tab.locator("#list button").first().getAttribute("data-path"), paths[5]);
+    await tab.locator(".need button").first().click();
+    await tab.waitForTimeout(500);
+    const row = await tab.locator(".diff .hit").boundingBox(), top = await tab.locator("#peek .top").boundingBox();
+    assert.ok(row.y > top.y + top.height && row.y < 700, `${width}: line at ${row.y}`);
+  }
+});
+
+test("a file can be reviewed from the keyboard, and is remembered", async () => {
+  const { tab } = await open();
+  await tab.keyboard.press("j");
+  await tab.locator(".acts .main").focus();
+  await tab.keyboard.press("Enter");
+  await tab.keyboard.press("Enter");
+  assert.ok(await tab.locator("#peek").isVisible());
+  await tab.reload();
+  assert.match(await tab.locator("#count").textContent(), /^2 of 14/);
+});
+
+test("a slice is never hidden behind an open diff", async () => {
+  for (const width of [390, 1100, 1300]) {
+    const { tab } = await open({ width });
+    await tab.locator("#start button").click();
+    await tab.evaluate(() => document.querySelector("#tab-Map").click());
+    assert.ok(await tab.locator("#s-Map").isVisible());
+    assert.ok(await tab.locator("#peek").isHidden());
+  }
+});
+
+test("tooltips wear the current look, wait for the first hover, and work from the keyboard", async () => {
+  await Promise.all(LOOKS.map(async (look) => {
+    const { tab, errors } = await open({ keep: { look } }), tip = tab.locator("#tip");
+    const over = tab.locator(".seg label");
+    await over.nth(0).hover();
+    assert.ok(await tip.isHidden(), `${look}: shown at once on a passing hover`);
+    await tip.waitFor();
+    assert.match(await tip.textContent(), /sidebar/);
+    for (const [n, words] of [[1, /One slice at a time/], [2, /full width/]]) {
+      await over.nth(n).hover();
+      await tab.waitForTimeout(60);
+      assert.match(await tip.textContent(), words, look);
+    }
+    assert.deepEqual(await tab.evaluate(faint), [], look);
+    const [accent, border] = await tip.evaluate((box) => { const probe = document.createElement("i"); probe.style.color = "var(--accent)"; document.body.append(probe); return [getComputedStyle(probe).color, getComputedStyle(box).borderTopColor]; });
+    assert.equal(border, accent, look);
+    await tab.locator("#list button").nth(1).hover();
+    await tab.waitForTimeout(60);
+    const box = await tip.boundingBox(), row = await tab.locator("#list button").nth(1).boundingBox();
+    assert.ok(box.x >= row.x + row.width && box.y >= 0 && box.x + box.width <= 1440, `${look}: covers the list or leaves the screen`);
+    await tab.mouse.down();
+    assert.ok(await tip.isHidden());
+    await tab.mouse.up();
+    assert.deepEqual(errors, []);
+  }));
+  const { tab } = await open();
+  await tab.locator(".seg input").first().focus();
+  await tab.keyboard.press("ArrowRight");
+  assert.match(await tab.locator("#tip").textContent(), /One slice at a time/);
+  assert.ok(await tab.locator("#tip").isVisible());
+  assert.equal(await tab.evaluate(() => document.activeElement.getAttribute("aria-describedby")), "tip");
+  await tab.keyboard.press("Escape");
+  assert.ok(await tab.locator("#tip").isHidden());
+});
+
+test("a review with almost nothing in it still opens", async () => {
+  const bare = { ...review, layers: [], edges: [], findings: [], tests: [], not_checked: [] };
+  writeFileSync(join(folder, "bare.html"), page({ review: bare, uncovered: [], visual: [], files: [{ path: "x.lock", old_path: null, status: "M", added: 1, deleted: 0, kind: "generated", duplicate_of: null, summary: "", needs_reading: false, patch: [], cut: 0 }], pr: { ...pr, checks: [], url: null } }));
+  const { tab, errors, slices } = await open({ name: "bare.html" });
+  for (const slice of slices) await tab.locator(`#${slice}`).click();
+  await tab.keyboard.press("j");
+  await tab.locator("#tab-Overview").click();
+  assert.match(await tab.locator("#start").textContent(), /No file needs reading/);
+  assert.deepEqual(errors, []);
+});

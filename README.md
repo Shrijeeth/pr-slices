@@ -2,9 +2,9 @@
 
 A coding-agent plugin for reviewing pull requests that are too large to read line by line. Your agent looks at the change from several angles and puts them on one offline page: scope, architecture map with diffs, a sentence per file, findings, tests, screenshots, and a version you can listen to. You make the decision.
 
-[![Walkthrough of a review page: scope, map with diffs, files, a finding opened at its line, tests, and the listen tab](docs/demo.gif)](https://shrijeeth.github.io/pr-slices/)
+[![Walkthrough of a review page: the verdict, a finding opened at its line, the map, screens at each size, and switching looks and layouts](docs/demo.gif)](https://shrijeeth.github.io/pr-slices/)
 
-**[Open this review yourself](https://shrijeeth.github.io/pr-slices/)**, no install needed. GitHub Copilot wrote it with this plugin, for [a real pull request](https://github.com/Shrijeeth/shrijeeth-skills/pull/2) of 13 files and about 1,100 lines. The one bug it reports was then reproduced by hand.
+**[Open this review yourself](https://shrijeeth.github.io/pr-slices/)**, no install needed. It is this plugin's review of [its own redesign](https://github.com/Shrijeeth/pr-slices/pull/6), just before the fixes it led to: ten findings, tests that were run, and phone, tablet and desktop screens checked by separate critics.
 
 It follows the workflow in [How to review AI-generated code (6-Step Guide)](https://www.youtube.com/watch?v=otF2zoef_b4) by YK Sugi (Google Cloud Tech), who compares a large pull request to a watermelon: too big to eat whole, so slice it in a few different ways.
 
@@ -39,20 +39,29 @@ You need git, Python 3.8+, and the [GitHub CLI](https://cli.github.com) signed i
 
 Give it a pull request (`https://github.com/owner/repo/pull/123`) or a range (`main...my-branch`), using the command for your agent in the table above. Or ask in your own words: "this PR is huge, help me review it", "what does this branch change, and is it tested?". In Codex, always name the skill: since version 0.176 its CLI does not show the model what each skill is for. Then keep asking questions about anything on the page. After the author pushes, ask for another review, and it covers what changed.
 
+## The page is yours to arrange
+
+Everything switches live, and the page remembers it. Your place and your ticks stay put.
+
+- **Three layouts.** *Workbench* keeps every file in a sidebar beside the diff. *Guided* leads you through one slice at a time, with nothing locked. *Tabs* is the plainest.
+- **Nine looks.** *This project* is made for each repository from the brand colour in its own files, at a fixed lightness so it stays readable. The others range from plain monochrome to a Swiss railway station.
+- **Riskiest files first.** Reviewers can miss more in files they reach last: in [one experiment](https://arxiv.org/abs/2208.04259), the odds of spotting one kind of bug were 64% lower. So files with findings, open threads, no tests or large changes come first, and each says why. You can also sort by largest, tests first, part by part or A to Z.
+- **Keys.** `J` and `K` move between files, `X` marks one reviewed and opens the next, and `?` lists the rest.
+
 ## From the video to the plugin
 
 | In the video | Here |
 |---|---|
-| Does it need to be this big? Split or simplify first | A size triage by area, with lockfiles, generated files and identical copies set aside, then a decision: fits, split (with the proposed PRs) or simplify |
+| Does it need to be this big? Split or simplify first | The Overview slice: a size triage by area, with lockfiles, generated files and identical copies set aside, then a decision: fits, split (with the proposed PRs) or simplify |
 | 1. One-shot AI review comments | Existing review threads and checks are pulled in. The agent runs its own review and opens the code behind each finding |
 | 2. Interactive review: a sentence per file, then questions | The Files slice, then questions in chat, answered with `path:line` |
 | 3. Review the tests, `TESTING.md` | The Tests slice: command, what it proves, what it covers, and the changed files nothing covers |
 | 4. Architecture graph and diff viewer | The Map slice: files in layers, laid out automatically, each opening its diff |
-| 5. Visual QA by critics at several screen sizes | Phone, tablet and desktop screenshots, each inspected by a separate critic, in a subagent where your agent has them |
+| 5. Visual QA by critics at several screen sizes | The Screens slice: screenshots and a recording at phone, tablet and desktop size, each inspected by a separate critic, in a subagent where your agent has them |
 | 6. Audio review | The Listen slice, read by your browser's on-device voices at 0.8× to 1.8× |
 | Match the testing to the app | [VERIFY.md](skills/review-pr/VERIFY.md): interfaces, command-line tools, data, services, libraries, infrastructure |
 
-Two things in the video are left out: recording video of the running app, and rendering the walkthrough as an MP4. The skill points to video skills for the second.
+One thing in the video is left out: rendering the walkthrough as an MP4. The skill points to video skills for that.
 
 ## What it will not do
 
@@ -77,10 +86,11 @@ build   ──> index.html, github-review.json     checked against the facts
 npm ci
 npm run check-frontmatter
 npm test
+npx playwright install ffmpeg && npm run test:browser   # needs Chrome
 claude plugin validate .
 ```
 
-The first three also run in GitHub Actions on every pull request and every push to `main`. Node.js is needed only for the frontmatter check, not to use the plugin.
+All but the last also run in GitHub Actions on every pull request and every push to `main`. Node.js is needed only for these checks and for screenshots, not to review.
 
 One `skills/` folder serves every agent. Three small manifests point at it, and a test keeps their name, version and description the same:
 

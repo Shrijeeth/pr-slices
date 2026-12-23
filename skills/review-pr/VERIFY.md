@@ -26,18 +26,24 @@ tmux kill-session -t review
 ## User interfaces
 
 1. Start the app the way its README says, and note the pages and states the change affects.
-2. Capture each at three sizes. This uses the Chrome that is already installed. The first run downloads the `playwright` npm package, so ask if it is not there yet.
+2. Capture each page at three sizes. This uses the Chrome already installed. The first run downloads the `playwright` npm package, and recording needs its small ffmpeg (`npx -y playwright install ffmpeg`), so ask if they are not there yet.
 
    ```bash
-   for size in phone:390,844 tablet:820,1180 desktop:1440,900; do
-     npx -y playwright screenshot --channel chrome --viewport-size "${size#*:}" --full-page \
-       --wait-for-timeout 1000 http://localhost:3000/ "<output folder>/screens/${size%%:*}.png"
-   done
+   npx -y -p playwright node <skill-dir>/scripts/capture.mjs http://localhost:3000/ "<output folder>/screens"
    ```
 
-   For a state that needs clicks or a sign-in, use the project's own browser tests or your browser tools.
-3. Give each size to its own critic: a subagent told to follow [CRITIC.md](CRITIC.md), with the image paths, the screen size and what each screen is for. Give it read-only tools if you can choose. Do not tell it what you expect to be wrong. Without subagents, follow CRITIC.md yourself, one size at a time.
+   Each size gives `phone.png` (the whole page), `phone.webm` (a recording) and `phone-1.png`, `phone-2.png`... (moments from it, in order). It also prints sideways scrolling, console errors and failed requests. Those are facts: report them.
+
+   By default it only scrolls. To open the menu, fill the form or reach the state the change is about, write a steps file in the output folder and add `--steps <file>`:
+
+   ```js
+   export default async (page, moment) => {
+     await page.getByRole("button", { name: "Menu" }).click();
+     await moment();
+   };
+   ```
+3. Give each size to its own critic: a subagent told to follow [CRITIC.md](CRITIC.md), with the image paths, the moments in order, the screen size and what each screen is for. Give it read-only tools if you can choose. Do not tell it what you expect to be wrong. Without subagents, follow CRITIC.md yourself, one size at a time.
 4. Check each reported issue in the image yourself, then put it in `screens`. If it traces to a changed line, add a finding too.
 5. Fix issues only on the user's own branch and when asked. Take the same screenshot again to show the fix.
 
-Screenshots miss motion, focus order and slow networks. Unless you tested those, list them in `not_checked`, and tell the user which two or three things to click through themselves.
+Screenshots and recordings miss focus order, screen readers and slow networks. Unless you tested those, list them in `not_checked`, and tell the user which two or three things to click through themselves.
