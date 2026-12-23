@@ -45,7 +45,8 @@ aside{position:sticky;top:44px;height:calc(100vh - 44px);overflow:auto;border-le
 .file .why{grid-column:2/-1} .file input,aside input{accent-color:var(--rind);width:16px;height:16px;margin:0;align-self:center}
 .link{font-family:var(--mono);font-size:13.5px;overflow-wrap:anywhere} .link:hover{text-decoration:underline}
 .row{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline}
-.bars{display:grid;grid-template-columns:minmax(0,auto) 1fr auto;gap:6px 14px;align-items:center;max-width:760px}
+.bars{display:grid;grid-template-columns:minmax(0,max-content) minmax(40%,1fr) auto;gap:6px 14px;align-items:center;max-width:760px}
+.bars code{overflow-wrap:anywhere}
 .bars i{display:block;height:8px;border-radius:2px;background:var(--rind);min-width:2px}
 .map{position:relative;isolation:isolate} .map svg{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;overflow:visible}
 .layer{padding:12px 14px 16px;background:var(--panel);border:1px solid var(--line);border-radius:8px;margin-bottom:44px}
@@ -173,7 +174,7 @@ function scope() {
     review.scope.split?.length && el("ol.rows", {}, review.scope.split.map(s =>
       el("li", {}, el("h3", {}, s.title), el("div.row", {}, s.files.map(p => fileLink(p)))))),
     el("div", {}, el("h2", {}, "Where the changed lines are"), el("div.bars", {}, rows.flatMap(([k, n]) => [
-      el("code", {}, short(k + "/").replace(/\/$/, "") || k), el("i", {style: `width:${100 * n / max}%`}), el("span.num.soft", {}, n.toLocaleString())]))),
+      el("code", {}, ...(short(k + "/").replace(/\/$/, "") || k).split(/(?<=\/)/).flatMap(part => [part, el("wbr")])), el("i", {style: `width:${100 * n / max}%`}), el("span.num.soft", {}, n.toLocaleString())]))),
     aside.length && el("div", {}, el("h2", {}, "Set aside, not summarised"), el("ul.rows", {}, aside.map(f =>
       el("li.row", {}, fileLink(f.path), size(f), el("span.soft", {}, f.duplicate_of ? "identical to " + short(f.duplicate_of) : f.kind))))),
     pr.checks.length && el("div", {}, el("h2", {}, "Automated checks"), failing.length
