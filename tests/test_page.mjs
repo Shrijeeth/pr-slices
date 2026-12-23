@@ -123,6 +123,41 @@ test("a slice is never hidden behind an open diff", async () => {
   }
 });
 
+test("tooltips wear the current look, wait for the first hover, and work from the keyboard", async () => {
+  await Promise.all(LOOKS.map(async (look) => {
+    const { tab, errors } = await open({ keep: { look } }), tip = tab.locator("#tip");
+    const over = tab.locator(".seg label");
+    await over.nth(0).hover();
+    assert.ok(await tip.isHidden(), `${look}: shown at once on a passing hover`);
+    await tip.waitFor();
+    assert.match(await tip.textContent(), /sidebar/);
+    for (const [n, words] of [[1, /One slice at a time/], [2, /full width/]]) {
+      await over.nth(n).hover();
+      await tab.waitForTimeout(60);
+      assert.match(await tip.textContent(), words, look);
+    }
+    assert.deepEqual(await tab.evaluate(faint), [], look);
+    const [accent, border] = await tip.evaluate((box) => { const probe = document.createElement("i"); probe.style.color = "var(--accent)"; document.body.append(probe); return [getComputedStyle(probe).color, getComputedStyle(box).borderTopColor]; });
+    assert.equal(border, accent, look);
+    await tab.locator("#list button").nth(1).hover();
+    await tab.waitForTimeout(60);
+    const box = await tip.boundingBox(), row = await tab.locator("#list button").nth(1).boundingBox();
+    assert.ok(box.x >= row.x + row.width && box.y >= 0 && box.x + box.width <= 1440, `${look}: covers the list or leaves the screen`);
+    await tab.mouse.down();
+    assert.ok(await tip.isHidden());
+    await tab.mouse.up();
+    assert.deepEqual(errors, []);
+  }));
+  const { tab } = await open();
+  await tab.locator(".seg input").first().focus();
+  await tab.keyboard.press("ArrowRight");
+  assert.match(await tab.locator("#tip").textContent(), /One slice at a time/);
+  assert.ok(await tab.locator("#tip").isVisible());
+  assert.equal(await tab.evaluate(() => document.activeElement.getAttribute("aria-describedby")), "tip");
+  await tab.keyboard.press("Escape");
+  assert.ok(await tab.locator("#tip").isHidden());
+});
+
 test("a review with almost nothing in it still opens", async () => {
   const bare = { ...review, layers: [], edges: [], findings: [], tests: [], not_checked: [] };
   writeFileSync(join(folder, "bare.html"), page({ review: bare, uncovered: [], visual: [], files: [{ path: "x.lock", old_path: null, status: "M", added: 1, deleted: 0, kind: "generated", duplicate_of: null, summary: "", needs_reading: false, patch: [], cut: 0 }], pr: { ...pr, checks: [], url: null } }));

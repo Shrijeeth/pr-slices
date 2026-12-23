@@ -167,6 +167,8 @@ body:not([data-view=workbench]) #peek{top:var(--bar,0px);height:calc(100dvh - va
 #looks .btn{width:100%;margin-top:14px} #looks h2,#help h2{font-size:17px;margin-bottom:4px} .choices{border:0;padding:0;margin:14px 0 0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px} .choices label{position:relative;display:grid;gap:7px;padding:8px;border:1px solid var(--line);border-radius:var(--round);font-size:13px;line-height:1.3;cursor:pointer} .choices input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer} .choices label:has(:checked){border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);font-weight:600} .choices label:has(:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
 .swatch{display:grid;grid-template-columns:34% 1fr;height:46px;overflow:hidden;border-radius:4px;background:var(--bg);border:1px solid #8883} .swatch i:first-child{background:var(--rail)} .swatch i:last-child{align-self:end;justify-self:start;margin:8px;width:26px;height:9px;border-radius:2px;background:var(--accent)}
 .swatch[data-look=script] i:first-child{background:linear-gradient(var(--part-0) 25%,var(--part-1) 0 50%,var(--part-2) 0 75%,var(--part-3) 0)}
+#tip{position:fixed;inset:auto;margin:0;padding:8px 12px;max-width:min(300px,calc(100vw - 20px));border:1px solid var(--accent);border-radius:min(var(--round),8px);background:var(--bg);color:var(--ink);font-size:13.5px;line-height:1.45;white-space:pre-line;overflow-wrap:anywhere;box-shadow:0 10px 28px -10px rgb(0 0 0/.45);transform-origin:var(--from,top);transition:opacity .125s var(--out),transform .125s var(--out)}
+@starting-style{#tip:popover-open:not(.now){opacity:0;transform:scale(.97)}}
 #help dl{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;margin:14px 0 16px;align-items:center} #help dd{margin:0} kbd{display:inline-block;min-width:24px;text-align:center;padding:1px 7px;border:1px solid var(--line);border-radius:4px;background:var(--panel);font:13px var(--mono)} #help label{display:flex;gap:10px;align-items:center;margin-bottom:16px}
 
 @media (hover:hover) and (pointer:fine){
@@ -207,6 +209,7 @@ body:not([data-view=workbench]) #peek{top:var(--bar,0px);height:calc(100dvh - va
 </div>
 <div id="next"></div>
 <div id="looks" popover></div>
+<div id="tip" popover="manual" role="tooltip"></div>
 <dialog id="help" aria-labelledby="help-title"></dialog>
 <p id="say" class="hide" role="status"></p>
 <script type="application/json" id="data">__PR_SLICES_DATA__</script>
@@ -252,7 +255,7 @@ const tag = (word, cls = word) => el("span.tag." + cls.replace(/\W+/g, "-"), {},
 const size = f => el("span.num", {}, el("span.add", {}, "+" + f.added), " ", el("span.del", {}, "−" + f.deleted));
 const brief = f => [f.added && "+" + f.added, f.deleted && "−" + f.deleted].filter(Boolean).join(" ") || "0";
 const fileLink = (path, line, label) => byPath.has(path)
-  ? el("button.link", {title: path, onclick: () => peek(path, line)}, label || short(path) + (line ? ":" + line : ""))
+  ? el("button.link", {"data-tip": label ? path : "", onclick: () => peek(path, line)}, label || short(path) + (line ? ":" + line : ""))
   : el("span.link", {}, path + (line ? ":" + line : ""));
 const none = words => el("p.soft", {}, words);
 const say = words => { $("say").textContent = words; };
@@ -290,7 +293,7 @@ const mark = (f, n) => { const m = el("span.mark" + (f.flag ? ".flag" : ""), {"a
 function drawQueue() {
   queue = [...toRead].sort(ORDERS[order][1]);
   queue.forEach((f, i) => { f.n = i + 1; });
-  $("list").replaceChildren(...queue.map(f => el("li", {}, el("button" + (seen.has(f.path) ? ".done" : ""), {"data-path": f.path, "data-part": part.has(f.path) ? part.get(f.path) % 6 : "", title: f.path + (f.because.length ? "\n" + f.because.join(", ") : ""),
+  $("list").replaceChildren(...queue.map(f => el("li", {}, el("button" + (seen.has(f.path) ? ".done" : ""), {"data-path": f.path, "data-part": part.has(f.path) ? part.get(f.path) % 6 : "", "data-tip": f.path + (f.because.length ? "\n" + f.because.join(", ") : ""),
     "aria-current": String(f.path === current), onclick: () => peek(f.path)}, mark(f, f.n), el("b", {}, base(f.path)), el("span.num", {}, brief(f)), f.because.length && el("span.hide", {}, ", " + f.because.join(", ")), el("span.hide", {"data-said": f.path}, seen.has(f.path) ? ", reviewed" : "")))));
   $("files").replaceChildren(...queue.map(f => el("li.file" + (seen.has(f.path) ? ".done" : ""), {"data-path": f.path}, seenBox(f.path), mark(f, f.n), fileLink(f.path), size(f),
     el("p.why", {}, rich(f.summary)), f.because.length && el("p.because", {}, f.because.join(", ")))));
@@ -391,7 +394,7 @@ function overview() {
 function map() {
   const box = el("div.map", {id: "graph"});
   review.layers.forEach((layer, i) => box.append(el("div.layer", {"data-part": i % 6}, el("h3", {}, layer.name), el("div.nodes", {},
-    layer.files.map(p => el("button.node" + (seen.has(p) ? ".done" : ""), {"data-node": p, title: p, onclick: () => peek(p)},
+    layer.files.map(p => el("button.node" + (seen.has(p) ? ".done" : ""), {"data-node": p, "data-tip": p, onclick: () => peek(p)},
       byPath.get(p).needs_reading && el("span.mark"), el("b", {}, base(p)), size(byPath.get(p))))))));
   const words = review.edges.length && el("div", {}, el("h2", {}, "The connections in words"), el("ul.dots", {}, review.edges.map(e => el("li", {}, fileLink(e.from, null, base(e.from)), ` ${e.label} `, fileLink(e.to, null, base(e.to))))));
   return [el("div.prose", {}, el("h2", {}, "How the change fits together"), none(review.layers.length ? "From what starts the work to what it ends in. Pick a file to see its diff and what it connects to." : "No parts were mapped.")), box, words];
@@ -401,7 +404,7 @@ function drawEdges() {
   if (!box || !box.offsetParent) return;
   box.querySelector(":scope>svg")?.remove();
   const near = new Set(), o = box.getBoundingClientRect(), art = svg("svg", {"aria-hidden": "true"});
-  art.append(svg("defs", {}, svg("marker", {id: "tip", viewBox: "0 0 8 8", refX: 7, refY: 4, markerUnits: "userSpaceOnUse", markerWidth: 10, markerHeight: 10, orient: "auto-start-reverse"}, svg("path", {d: "M0 0L8 4L0 8z", fill: "context-stroke"}))));
+  art.append(svg("defs", {}, svg("marker", {id: "arrow", viewBox: "0 0 8 8", refX: 7, refY: 4, markerUnits: "userSpaceOnUse", markerWidth: 10, markerHeight: 10, orient: "auto-start-reverse"}, svg("path", {d: "M0 0L8 4L0 8z", fill: "context-stroke"}))));
   const place = new Map([...box.querySelectorAll("[data-node]")].map(n => [n.dataset.node, n.getBoundingClientRect()]));
   for (const e of review.edges) {
     const a = place.get(e.from), b = place.get(e.to), on = current === e.from || current === e.to;
@@ -415,7 +418,7 @@ function drawEdges() {
       const down = a.top < b.top, y1 = (down ? a.bottom : a.top) - o.top, y2 = (down ? b.top - 2 : b.bottom + 2) - o.top, k = (y2 - y1) / 2;
       d = `M${mid(a)} ${y1}C${mid(a)} ${y1 + k} ${mid(b)} ${y2 - k} ${mid(b)} ${y2}`;
     }
-    art.append(svg("path", {d, class: "edge" + (on ? " on" : current && place.has(current) ? " off" : ""), "marker-end": "url(#tip)"}));
+    art.append(svg("path", {d, class: "edge" + (on ? " on" : current && place.has(current) ? " off" : ""), "marker-end": "url(#arrow)"}));
   }
   box.append(art);
   box.querySelectorAll("[data-node]").forEach(n => {
@@ -531,7 +534,7 @@ function peek(path, line) {
   box.dataset.part = part.has(path) ? part.get(path) % 6 : "";
   box.classList.toggle("quick", quick);
   box.replaceChildren(el("div.top", {},
-    el("h2", {title: path}, short(path)), el("button.close", {"aria-label": "Close diff", onclick: () => closePeek()}, icon("close")),
+    el("h2", {"data-tip": root ? path : ""}, short(path)), el("button.close", {"aria-label": "Close diff", onclick: () => closePeek()}, icon("close")),
     el("div.row", {}, size(f), tag(f.kind), f.cut > 0 && tag(`${f.cut.toLocaleString()} lines not shown`, "medium"), f.because?.length && el("span.soft", {}, f.because.join(", ")),
       f.patch.length && el("label.wrapper", {}, el("input", {type: "checkbox", checked: wrap, onchange: e => { keep.set("wrap", e.target.checked ? "on" : "off"); out.classList.toggle("wrap", e.target.checked); }}), "Wrap lines")),
     f.needs_reading && el("div.acts", {}, el("button.btn", {disabled: i < 1, onclick: () => step(-1)}, "Previous"), el("button.btn.main", {onclick: reviewAndNext}, seen.has(path) ? "Next file" : left().length === 1 && left()[0] === f ? "Mark reviewed" : "Mark reviewed, next file"), seen.has(path) && el("button.btn", {onclick: () => { setSeen(path, false); peek(path); }}, "Undo"))),
@@ -575,6 +578,7 @@ function reviewAndNext() {
 // ---------- layouts and looks ----------
 const LOOKS = {project: "This project", mono: "Monochrome", swiss: "Swiss railway", script: "Script pages", course: "Orienteering", proof: "Proof marks", gate: "Gate board", atlas: "Star atlas", edition: "Scholar’s edition"};
 const VIEWS = {workbench: "Workbench", guided: "Guided", tabs: "Tabs"};
+const ABOUT = {workbench: "Every file in a sidebar, beside its diff. Best for working through a big change.", guided: "One slice at a time, in a set order. You can still jump anywhere.", tabs: "Slices along the top, and the full width for reading."};
 // The project's colour gives the hue. Lightness is fixed in the style sheet, so any project stays readable.
 (function tint(hex) {
   const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
@@ -596,9 +600,9 @@ function measure() {
   document.body.style.setProperty("--fold", top ? bar - tabs + "px" : "0px"); document.body.style.setProperty("--bar", top ? tabs + "px" : "0px");
   drawEdges();
 }
-const choice = (group, all, now, pick, art) => Object.entries(all).map(([key, name]) => el("label", {}, art?.(key), el("input", {type: "radio", name: group, value: key, checked: key === now, onchange: () => pick(key)}), name));
+const choice = (group, all, now, pick, art) => Object.entries(all).map(([key, name]) => el("label", {"data-tip": all === VIEWS ? ABOUT[key] : ""}, art?.(key), el("input", {type: "radio", name: group, value: key, checked: key === now, onchange: () => pick(key)}), name));
 function tools() {
-  const look = el("button.tool", {}, "Look: ", el("span", {id: "look-name"})), box = $("looks");
+  const look = el("button.tool", {"data-tip": "Change the colours and type"}, "Look: ", el("span", {id: "look-name"})), box = $("looks");
   look.popoverTargetElement = box;
   box.addEventListener("toggle", e => {
     if (e.newState !== "open") return;
@@ -607,7 +611,7 @@ function tools() {
     box.querySelector(":checked").focus({preventScroll: true});
   });
   $("tools").append(el("fieldset.seg", {}, el("legend.hide", {}, "Layout"), choice("view", VIEWS, document.body.dataset.view, setView)), look,
-    el("button.tool.keys", {onclick: () => $("help").showModal()}, "Keys"));
+    el("button.tool.keys", {"data-tip": "See the keyboard shortcuts", onclick: () => $("help").showModal()}, "Keys"));
   $("looks").append(el("h2", {}, "Look"), el("p.soft", {}, brand.source ? ["“This project” uses the colour in ", el("code", {}, brand.source), "."] : "“This project” gets its colour from the repository’s name."),
     el("fieldset.choices", {}, el("legend.hide", {}, "Look"), choice("look", LOOKS, document.body.dataset.look, setLook, key => el("span.swatch", {"data-look": key, "aria-hidden": "true"}, el("i"), el("i")))),
     el("button.btn", {onclick: () => $("looks").hidePopover()}, "Done"));
@@ -619,6 +623,38 @@ function tools() {
   $("sort").append(orderMenu(), find);
   $("queue").append(el("p", {id: "no-match", hidden: true, style: "padding:0 18px 18px;color:var(--rail-soft)"}, "No file matches."));
 }
+
+// ---------- tooltips: one box, dressed by the current look ----------
+let tipFor = null, tipTimer = 0, tipSeen = -1e9;
+function hideTip() {
+  clearTimeout(tipTimer);
+  if ($("tip").matches(":popover-open")) { tipSeen = performance.now(); $("tip").hidePopover(); }
+  document.querySelector("[aria-describedby=tip]")?.removeAttribute("aria-describedby");
+}
+function showTip(n, now) {
+  if (!n.isConnected) return;
+  const box = $("tip"), beside = !!n.closest("#list"), r = n.getBoundingClientRect();
+  box.textContent = n.dataset.tip;
+  box.classList.toggle("now", now);
+  box.showPopover();
+  const w = box.offsetWidth, h = box.offsetHeight, above = !beside && r.bottom + 8 + h > innerHeight;
+  box.style.setProperty("--from", beside ? "left" : above ? "bottom" : "top");
+  box.style.left = Math.max(10, Math.min(beside ? r.right + 8 : r.left + r.width / 2 - w / 2, innerWidth - w - 10)) + "px";
+  box.style.top = Math.max(10, Math.min(beside ? r.top + r.height / 2 - h / 2 : above ? r.top - h - 8 : r.bottom + 8, innerHeight - h - 10)) + "px";
+  if (n.closest("#tools")) (n.querySelector("input") || n).setAttribute("aria-describedby", "tip");
+}
+addEventListener("pointerover", e => {
+  if (e.pointerType === "touch" || $("tip").contains(e.target)) return;
+  const n = e.target.closest?.("[data-tip]:not([data-tip=''])") || null;
+  if (n === tipFor) return;
+  tipFor = n; clearTimeout(tipTimer);
+  // The first one waits, so passing over does nothing. Once one has shown, its neighbours answer at once.
+  const warm = $("tip").matches(":popover-open") || performance.now() - tipSeen < 300;
+  tipTimer = setTimeout(() => { hideTip(); if (n) showTip(n, warm); }, n ? (warm ? 0 : 450) : 120);
+});
+document.documentElement.addEventListener("pointerleave", () => { tipFor = null; hideTip(); });
+addEventListener("focusin", e => { const n = e.target.closest("[data-tip]:not([data-tip=''])"); hideTip(); if (n && e.target.matches(":focus-visible")) showTip(n, true); });
+for (const what of ["pointerdown", "keydown", "scroll", "resize"]) addEventListener(what, hideTip, true);
 
 // ---------- slices, in the order the guided layout walks them ----------
 const minutes = Math.max(1, Math.round(review.listen.join(" ").split(/\s+/).length / 150));
