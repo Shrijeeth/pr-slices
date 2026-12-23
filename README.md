@@ -6,32 +6,31 @@ It follows the workflow in [How to review AI-generated code (6-Step Guide)](http
 
 ## Install
 
-In Claude Code:
+Every agent gets the same skill. Only the install command differs.
+
+| Agent | Install | Start a review with |
+|---|---|---|
+| Claude Code | `claude plugin marketplace add Shrijeeth/pr-slices`<br>`claude plugin install pr-slices@pr-slices` | `/pr-slices:review-pr <PR url>` |
+| Codex | `codex plugin marketplace add Shrijeeth/pr-slices`<br>`codex plugin add pr-slices@pr-slices` | `$pr-slices:review-pr <PR url>` |
+| GitHub Copilot CLI | `copilot plugin marketplace add Shrijeeth/pr-slices`<br>`copilot plugin install pr-slices@pr-slices` | `/review-pr <PR url>` |
+| Antigravity CLI | `agy plugin install https://github.com/Shrijeeth/pr-slices` | `/review-pr <PR url>` |
+| Gemini CLI | `gemini extensions install https://github.com/Shrijeeth/pr-slices` | Ask for a review of the PR |
+| Devin CLI | `devin plugins install Shrijeeth/pr-slices` | `/pr-slices:review-pr <PR url>` |
+| Cursor | `npx skills add Shrijeeth/pr-slices -a cursor` | Ask for a review of the PR |
+
+Google replaced Gemini CLI with Antigravity CLI in June 2026, so prefer Antigravity if you are choosing between them.
+
+For Copilot in VS Code, cloud agents, or any other agent that reads [Agent Skills](https://agentskills.io), run this in your project. It copies the skill to `.agents/skills/`, which you can commit for your team:
 
 ```bash
-claude plugin marketplace add Shrijeeth/pr-slices
-claude plugin install pr-slices@pr-slices
+npx skills add Shrijeeth/pr-slices
 ```
-
-Or try it for one session, without installing:
-
-```bash
-git clone https://github.com/Shrijeeth/pr-slices
-claude --plugin-dir ./pr-slices
-```
-
-For another agent that reads [Agent Skills](https://agentskills.io), copy `skills/review-pr/` into its skills folder.
 
 You need git, Python 3.8+, and the [GitHub CLI](https://cli.github.com) signed in. There are no packages to install. Screenshots also need Chrome and Node.js.
 
 ## Use
 
-```text
-/pr-slices:review-pr https://github.com/owner/repo/pull/123
-/pr-slices:review-pr main...my-branch
-```
-
-Or ask in your own words: "this PR is huge, help me review it", "what does this branch change, and is it tested?". Then keep asking questions about anything on the page. After the author pushes, ask for another review, and it covers what changed.
+Give it a pull request (`https://github.com/owner/repo/pull/123`) or a range (`main...my-branch`), using the command for your agent in the table above. Or ask in your own words: "this PR is huge, help me review it", "what does this branch change, and is it tested?". In Codex, always name the skill: since version 0.176 its CLI does not show the model what each skill is for. Then keep asking questions about anything on the page. After the author pushes, ask for another review, and it covers what changed.
 
 ## From the video to the plugin
 
@@ -42,7 +41,7 @@ Or ask in your own words: "this PR is huge, help me review it", "what does this 
 | 2. Interactive review: a sentence per file, then questions | The Files slice, then questions in chat, answered with `path:line` |
 | 3. Review the tests, `TESTING.md` | The Tests slice: command, what it proves, what it covers, and the changed files nothing covers |
 | 4. Architecture graph and diff viewer | The Map slice: files in layers, laid out automatically, each opening its diff |
-| 5. Visual QA by critics at several screen sizes | Phone, tablet and desktop screenshots, each inspected by a separate `visual-critic` agent |
+| 5. Visual QA by critics at several screen sizes | Phone, tablet and desktop screenshots, each inspected by a separate critic, in a subagent where your agent has them |
 | 6. Audio review | The Listen slice, read by your browser's on-device voices at 0.8× to 1.8× |
 | Match the testing to the app | [VERIFY.md](skills/review-pr/VERIFY.md): interfaces, command-line tools, data, services, libraries, infrastructure |
 
@@ -75,5 +74,13 @@ claude plugin validate .
 ```
 
 The first three also run in GitHub Actions on every pull request and every push to `main`. Node.js is needed only for the frontmatter check, not to use the plugin.
+
+One `skills/` folder serves every agent. Three small manifests point at it, and a test keeps their name, version and description the same:
+
+| File | Read by |
+|---|---|
+| `.claude-plugin/` | Claude Code, Codex, Copilot's marketplace, Devin |
+| `plugin.json` ([Agent Plugins](https://agent-plugins.org) standard) | Antigravity, Cursor, Copilot |
+| `gemini-extension.json` | Gemini CLI |
 
 [MIT](LICENSE)

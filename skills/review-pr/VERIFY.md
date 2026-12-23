@@ -36,7 +36,7 @@ tmux kill-session -t review
    ```
 
    For a state that needs clicks or a sign-in, use the project's own browser tests or your browser tools.
-3. Give each size to its own critic: the `visual-critic` agent in Claude Code, any subagent elsewhere, or yourself one image at a time. Tell it what the screen is for, not what you expect to be wrong.
+3. Give each size to its own critic: a subagent told to follow [CRITIC.md](CRITIC.md), with the image paths, the screen size and what each screen is for. Give it read-only tools if you can choose. Do not tell it what you expect to be wrong. Without subagents, follow CRITIC.md yourself, one size at a time.
 4. Check each reported issue in the image yourself, then put it in `screens`. If it traces to a changed line, add a finding too.
 5. Fix issues only on the user's own branch and when asked. Take the same screenshot again to show the fix.
 

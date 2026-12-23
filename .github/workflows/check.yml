@@ -30,7 +30,7 @@ jobs:
 
       - run: npm ci
 
-      - name: Skill and agent frontmatter
+      - name: SKILL.md frontmatter
         run: npm run check-frontmatter
 
       - name: Script tests
