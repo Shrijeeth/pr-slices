@@ -1,0 +1,18 @@
+{
+  "name": "pr-slices",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Coding-agent plugin for reviewing large pull requests",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Shrijeeth/pr-slices"
+  },
+  "license": "MIT",
+  "scripts": {
+    "check-frontmatter": "node scripts/check-frontmatter.mjs",
+    "test": "python3 -m unittest discover -s tests"
+  },
+  "devDependencies": {
+    "yaml": "^2.9.1"
+  }
+}
