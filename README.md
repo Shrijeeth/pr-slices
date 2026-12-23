@@ -68,8 +68,12 @@ build   ──> index.html, github-review.json     checked against the facts
 ## Develop
 
 ```bash
-python3 -m unittest discover -s tests
+npm ci
+npm run check-frontmatter
+npm test
 claude plugin validate .
 ```
+
+The first three also run in GitHub Actions on every pull request and every push to `main`. Node.js is needed only for the frontmatter check, not to use the plugin.
 
 [MIT](LICENSE)
