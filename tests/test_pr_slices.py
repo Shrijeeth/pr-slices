@@ -8,6 +8,7 @@ import json
 import os
 import subprocess
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -224,6 +225,7 @@ class ReviewTest(Repo):
             "'ok' is not one of passed": {"tests": [{**suite, "result": "ok"}]},
             "a split needs `split`": {"scope": {"decision": "split", "reason": "big"}},
             "`listen` must be list": {"listen": "text"},
+            "`listen` needs at least one": {"listen": []},
             "listen: item 1 must be text": {"listen": [1]},
             "is not a PNG": {"screens": [{"name": "Phone", "image": "../app/logo.png", "issues": []}]},
             "is not a WebM": {"screens": [{"name": "Phone", "image": "a.png", "video": "../app/logo.png", "issues": []}]},
@@ -296,6 +298,12 @@ class BuildTest(Repo):
         git(repo, "commit", "-qm", "x")
         self.assertEqual(tool.brand_color(repo, "a/b", ["mine/app.py", "mine/x/y.py"]),
                          {"color": "#c2410c", "source": "mine/deep/style.css"})
+        put(repo, "mine/slow.css", "-" * 190_000)
+        git(repo, "add", "-A")
+        git(repo, "commit", "-qm", "a file written to make the search crawl")
+        started = time.monotonic()
+        tool.brand_color(repo, "a/b", ["mine/app.py"])
+        self.assertLess(time.monotonic() - started, 5)
         git(repo, "rm", "-rq", ".")
         put(repo, "a.css", "a{color:#333}")
         git(repo, "add", "-A")

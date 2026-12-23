@@ -1,4 +1,4 @@
-// Runs the recorder in Chrome against a page with known faults. Run: npm run test:capture
+// Runs the recorder in Chrome against a page with known faults. Run: npm run test:browser
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -35,6 +35,14 @@ test("each size gets a picture, a recording and moments, and faults are reported
   // A second run with its own steps leaves no moments behind from the first.
   await run("node", [script, url, out, "--steps", join(folder, "steps.mjs")]);
   assert.deepEqual(readdirSync(out).filter((name) => /^phone-\d/.test(name)), ["phone-1.png"]);
+});
+
+test("an app that scrolls a panel, not the window, is scrolled and measured too", async () => {
+  writeFileSync(join(folder, "shell.html"), `<!doctype html><meta name=viewport content="width=device-width">
+    <body style="margin:0;height:100vh;overflow:hidden"><main style="height:100%;overflow:auto"><div style="width:900px;height:4000px">Wide</div></main>`);
+  const { stdout } = await run("node", [script, pathToFileURL(join(folder, "shell.html")).href, join(folder, "shell")]);
+  assert.match(stdout, /phone: .* [4-7] moments\n {2}scrolls sideways by 510px/);
+  assert.match(stdout, /desktop: .* [4-7] moments\n {2}no sideways scrolling/);
 });
 
 test("a wrong call explains itself", async () => {

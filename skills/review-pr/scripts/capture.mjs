@@ -23,13 +23,28 @@ function playwright() {
   throw new Error("Playwright was not found. Run this through: npx -y -p playwright node capture.mjs ...");
 }
 
+// The page itself, or the biggest scrolling box inside it: many apps scroll a panel and keep the window still.
+const markScroller = () => {
+  const boxes = [document.scrollingElement, ...document.querySelectorAll("body *")].filter((box) => {
+    const style = getComputedStyle(box);
+    return box === document.scrollingElement || (/auto|scroll/.test(style.overflowY + style.overflowX) && box.clientWidth > 0);
+  });
+  const down = boxes.filter((box) => box.scrollHeight > box.clientHeight + 4);
+  window.captureScroller = down.sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0] || document.scrollingElement;
+};
+// How far the page, or a box that takes up most of its width, can be pushed sideways. Smaller boxes, such as code, may.
+const sidewaysBy = () => Math.max(document.documentElement.scrollWidth - document.documentElement.clientWidth, ...[...document.querySelectorAll("body *")]
+  .filter((box) => /auto|scroll/.test(getComputedStyle(box).overflowX) && box.clientHeight > innerHeight / 2 && box.clientWidth > document.documentElement.clientWidth / 2)
+  .map((box) => box.scrollWidth - box.clientWidth));
+
 async function scrollThrough(page, moment) {
   await moment();
+  await page.evaluate(markScroller);
   for (let step = 0; step < 6; step++) {
     const moved = await page.evaluate(() => {
-      const before = scrollY;
-      scrollBy({ top: innerHeight * 0.8, behavior: "instant" });
-      return scrollY > before;
+      const box = window.captureScroller, before = box.scrollTop;
+      box.scrollBy({ top: box.clientHeight * 0.8, behavior: "instant" });
+      return box.scrollTop > before;
     });
     if (!moved) return;
     await page.waitForTimeout(500);
@@ -48,25 +63,37 @@ async function capture(browser, name, [width, height], url, folder, steps) {
     page.on("requestfailed", (request) => facts.failed.push(request.url()));
     page.on("response", (reply) => reply.status() >= 400 && facts.failed.push(`${reply.status()} ${reply.url()}`));
   };
-  const context = await browser.newContext({ viewport, hasTouch: name !== "desktop", recordVideo: { dir: folder, size } });
+  const context = await browser.newContext({ viewport, hasTouch: name !== "desktop", isMobile: name !== "desktop", recordVideo: { dir: folder, size } });
   const page = await context.newPage();
   watch(page);
   try {
     await page.goto(url, { waitUntil: "load" });
     await page.waitForTimeout(800);
     await page.screenshot({ path: join(folder, `${name}.png`), fullPage: true });
-    facts.sideways = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    facts.sideways = await page.evaluate(sidewaysBy);
     await steps(page, async () => {
       await page.screenshot({ path: join(folder, `${name}-${++facts.moments}.png`) });
       await page.waitForTimeout(400);
     });
-    facts.sideways = Math.max(facts.sideways, await page.evaluate(() => document.documentElement.scrollWidth - innerWidth));
+    facts.sideways = Math.max(facts.sideways, await page.evaluate(sidewaysBy));
   } finally {
     await context.close();
     const video = await page.video()?.path();
     if (video && existsSync(video)) renameSync(video, join(folder, `${name}.webm`));
   }
   return facts;
+}
+
+// Chrome now and then starts without ever answering, most often when another one starts at the same moment.
+async function startChrome(tries = 2) {
+  const browser = await playwright().chromium.launch({ channel: "chrome" });
+  let timer;
+  const answered = await Promise.race([browser.newPage().then((page) => page.close()).then(() => true), new Promise((done) => { timer = setTimeout(done, 15_000, false); })]);
+  clearTimeout(timer);
+  if (answered) return browser;
+  browser.close().catch(() => {});
+  if (tries > 1) return startChrome(tries - 1);
+  throw new Error("Chrome started but did not answer. Close other automated browsers and try again.");
 }
 
 async function main([url, folder, flag, file]) {
@@ -76,7 +103,7 @@ async function main([url, folder, flag, file]) {
   folder = resolve(folder);
   const steps = file ? (await import(pathToFileURL(resolve(file)))).default : scrollThrough;
   mkdirSync(folder, { recursive: true });
-  const browser = await playwright().chromium.launch({ channel: "chrome" });
+  const browser = await startChrome();
   try {
     for (const name of Object.keys(SIZES)) for (let n = 1; existsSync(join(folder, `${name}-${n}.png`)); n++) rmSync(join(folder, `${name}-${n}.png`));
     const all = await Promise.all(Object.entries(SIZES).map(([name, size]) => capture(browser, name, size, url, folder, steps)));

@@ -33,7 +33,7 @@
 }
 [data-look=swiss]{
   color-scheme:light; --rail:#2d327d; --rail-soft:#d3d5f3; --rail-line:#5358a8; --rail-on-ink:#1f2363; --accent:#2d327d; --bad:#c9000b; --bad-wash:#ffe5e5;
-  --ink:#111; --soft:#4a4a4a; --line:#c9c9d2; --panel:#f6f6f8; --hit:#ffd9d9; --font:"Helvetica Neue",Helvetica,Arial,sans-serif; --display:700; --round:3px;
+  --ink:#111; --soft:#4a4a4a; --line:#c9c9d2; --panel:#f6f6f8; --hit:#ffe08a; --font:"Helvetica Neue",Helvetica,Arial,sans-serif; --display:700; --round:3px;
 }
 [data-look=script]{
   color-scheme:light; --rail:#fff; --rail-ink:#1c1c1c; --rail-soft:#4d4d4d; --rail-line:#1c1c1c33; --rail-on:#1c1c1c; --rail-on-ink:#fff; --accent:#1c1c1c;
@@ -44,7 +44,7 @@
   --ink:#1d2321; --soft:#4e5953; --line:#d8dfd3; --panel:#f5faf0; --font:"Avenir Next",Avenir,"Segoe UI",sans-serif; --display:600; --round:8px;
 }
 [data-look=proof]{
-  color-scheme:light; --rail:#e3e8ee; --rail-ink:#14171c; --rail-soft:#434c57; --rail-line:#b9c2cc; --rail-on:#fff; --rail-on-ink:#1238a5; --accent:#1746c7; --add:#e9effd; --good:#1746c7; --good-wash:#e6edff; --hit:#ffdcdc;
+  color-scheme:light; --rail:#e3e8ee; --rail-ink:#14171c; --rail-soft:#434c57; --rail-line:#b9c2cc; --rail-on:#fff; --rail-on-ink:#1238a5; --accent:#1746c7; --add:#e9effd; --good:#1746c7; --good-wash:#e6edff; --hit:#ffe69a;
   --ink:#14171c; --soft:#48515c; --line:#c9d0d8; --panel:#fbfcfd; --font:"Helvetica Neue",Arial,sans-serif; --display:700; --round:3px;
 }
 [data-look=gate]{
@@ -56,13 +56,13 @@
   --ink:#eef0f6; --soft:#aab5d0; --line:#2b3b66; --wash:#1b294a; --add:#12304a; --hit:#5a3a1c; --font:"Avenir Next",Avenir,"Segoe UI",sans-serif; --display:500; --round:8px;
 }
 [data-look=edition]{
-  color-scheme:light; --bg:#f1f0ec; --panel:#f7f6f3; --rail:#e6e4de; --rail-ink:#22201d; --rail-soft:#524d45; --rail-line:#22201d40; --rail-on:#22201d; --rail-on-ink:#f7f6f3; --accent:#22201d; --bad:#a92813; --hit:#fbdcd5;
+  color-scheme:light; --bg:#f1f0ec; --panel:#f7f6f3; --rail:#e6e4de; --rail-ink:#22201d; --rail-soft:#524d45; --rail-line:#22201d40; --rail-on:#22201d; --rail-on-ink:#f7f6f3; --accent:#22201d; --bad:#a92813; --hit:#f3dc9a;
   --ink:#22201d; --soft:#524d45; --line:#22201d40; --wash:#e4e2dc; --font:Charter,"Bitstream Charter","Iowan Old Style",Georgia,serif; --display:400; --round:0px;
 }
 
 *{box-sizing:border-box}
 html{scroll-padding-top:72px}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 var(--font);-webkit-font-smoothing:antialiased;accent-color:var(--accent)}
+body{margin:0;overflow-wrap:anywhere;background:var(--bg);color:var(--ink);font:15px/1.55 var(--font);-webkit-font-smoothing:antialiased;accent-color:var(--accent)}
 ::selection{background:var(--accent);color:var(--accent-ink)}
 button,select,input{font:inherit;color:inherit} button{background:none;border:0;padding:0;text-align:left;cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px} #rail :focus-visible{outline-color:var(--rail-ink)}
@@ -79,7 +79,7 @@ code,.mono{font-family:var(--mono);font-size:.88em;overflow-wrap:anywhere}
 /* ---------- layouts: workbench is a rail beside the work; guided and tabs put the rail on top ---------- */
 #app{display:grid;grid-template-columns:310px minmax(0,1fr);align-items:start}
 #app.open{grid-template-columns:310px minmax(0,1fr) minmax(0,44%)}
-#rail{position:sticky;top:0;height:100vh;height:100dvh;display:flex;flex-direction:column;background:var(--rail);color:var(--rail-ink)}
+#rail{position:sticky;top:0;height:100vh;height:100dvh;display:flex;flex-direction:column;background:var(--rail);color:var(--rail-ink);overflow:auto;scrollbar-width:none}
 #head{padding:20px 18px 0} #head h1{font-size:18px;line-height:1.3;font-weight:650} #head a{text-decoration-color:color-mix(in srgb,currentColor 40%,transparent)} #head a:hover{text-decoration-color:currentColor}
 #head p{font-size:13px;color:var(--rail-soft);margin-top:5px;overflow-wrap:anywhere}
 .meter{height:6px;margin-top:12px;border-radius:3px;background:var(--rail-line);overflow:hidden} .meter i{display:block;height:100%;background:var(--rail-ink);transform-origin:left;transition:transform .25s var(--out)}
@@ -88,17 +88,17 @@ code,.mono{font-family:var(--mono);font-size:.88em;overflow-wrap:anywhere}
 .seg{display:flex;flex:1 1 100%;border:1px solid var(--rail-line);border-radius:var(--round);padding:2px;margin:0;min-width:0}
 .seg label{flex:1;position:relative;display:grid;place-items:center;padding:5px 9px;font-size:13px;border-radius:max(calc(var(--round) - 3px),0px);cursor:pointer;color:var(--rail-soft);white-space:nowrap}
 .seg input{position:absolute;inset:0;opacity:0;cursor:pointer;margin:0} .seg label:has(:checked){background:var(--rail-on);color:var(--rail-on-ink);font-weight:600} .seg label:has(:focus-visible){outline:2px solid var(--rail-ink);outline-offset:2px}
-.tool{flex:1 1 auto;border:1px solid var(--rail-line);border-radius:var(--round);padding:5px 11px;font-size:13px;color:var(--rail-ink)}
+.tool{flex:1 1 auto;white-space:nowrap;border:1px solid var(--rail-line);border-radius:var(--round);padding:5px 11px;font-size:13px;color:var(--rail-ink)}
 #tabs{display:flex;flex-direction:column;padding:10px 10px 6px;gap:1px}
 #tabs button{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:var(--round);font-size:14.5px;white-space:nowrap}
 #tabs [aria-selected=true]{background:var(--rail-on);color:var(--rail-on-ink);font-weight:600} #tabs .state{margin-left:auto;font-size:12.5px;font-weight:400;color:var(--rail-soft);font-variant-numeric:tabular-nums} #tabs [aria-selected=true] .state{color:inherit} #tabs .step{display:none}
-#queue{display:flex;flex-direction:column;min-height:0;flex:1;border-top:1px solid var(--rail-line);margin-top:6px}
+#queue{display:flex;flex-direction:column;min-height:240px;flex:1 1 0;border-top:1px solid var(--rail-line);margin-top:6px}
 .sort{display:flex;gap:8px;padding:12px 18px 8px} .sort select,.sort input{min-width:0;flex:1 1 50%;font-size:13px;padding:5px 8px;border:1px solid var(--rail-line);border-radius:var(--round);background:transparent;color:var(--rail-ink)} .sort select option{color:#111;background:#fff} .sort input::placeholder{color:var(--rail-soft);opacity:1}
 #list{list-style:none;padding:0 10px 20px;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--rail-soft) transparent;position:relative;flex:1}
 #list button{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:9px;align-items:center;width:100%;padding:4px 8px;border-radius:var(--round);font-size:13.5px;content-visibility:auto;contain-intrinsic-height:32px}
 #list b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} #list .num{font-size:12px;color:var(--rail-soft)}
 #list .done b{color:var(--rail-soft)} #list [aria-current=true]{background:var(--rail-on);color:var(--rail-on-ink)} #list [aria-current=true] :is(b,.num){color:inherit;font-weight:600}
-main{padding:36px 40px 90px;max-width:1080px;min-width:0} main:focus{outline:0}
+main{padding:36px 40px 90px;max-width:1080px;min-width:0} main:focus,#peek:focus{outline:0}
 .stack>*+*{margin-top:36px} .prose{max-width:68ch} .prose p+p{margin-top:.8em}
 #next{display:none}
 
@@ -107,7 +107,7 @@ body:not([data-view=workbench]) #rail{grid-column:1/-1;height:auto;display:grid;
 body:not([data-view=workbench]) #queue{display:none} body:not([data-view=workbench]) #head{padding:16px 24px 6px} body:not([data-view=workbench]) #tools{padding:16px 24px 6px;flex-wrap:nowrap} body:not([data-view=workbench]) .meter{max-width:340px}
 body:not([data-view=workbench]) #tabs{grid-column:1/-1;flex-direction:row;overflow-x:auto;padding:8px 18px 10px;scrollbar-width:none}
 [data-view=guided] #tabs{gap:4px} [data-view=guided] #tabs .step{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1.5px solid currentColor;font-size:12px;font-weight:600;flex:none} [data-view=guided] #tabs .been .step{background:var(--rail-ink);color:var(--rail);border-color:var(--rail-ink)} [data-view=guided] #tabs [aria-selected=true] .step{background:var(--rail-on-ink);color:var(--rail-on);border-color:var(--rail-on-ink)}
-[data-view=guided] main{margin:0 auto;width:100%;max-width:900px;padding-bottom:130px} [data-view=guided] #app.open main{margin:0}
+[data-view=guided] main{margin:0 auto;width:100%;max-width:900px;padding-bottom:130px} [data-view=guided] #app.open main{margin:0} [data-view=guided]:has(#app.open) #next .main{background:var(--panel);color:var(--ink);border-color:var(--line)}
 [data-view=guided] #next{display:flex;gap:12px;align-items:center;justify-content:space-between;position:fixed;inset:auto 0 0 0;z-index:6;padding:12px 24px;background:var(--bg);border-top:1px solid var(--line)}
 
 /* ---------- parts ---------- */
@@ -126,14 +126,14 @@ body:not([data-view=workbench]) #tabs{grid-column:1/-1;flex-direction:row;overfl
 /* ---------- the mark: a file's place in the queue, and whether it has been reviewed ---------- */
 .mark{position:relative;display:grid;place-items:center;width:23px;height:23px;flex:none;border-radius:50%;border:1.5px solid currentColor;font:600 11px/1 var(--font);font-variant-numeric:tabular-nums} .mark svg{position:absolute;inset:0;margin:auto;width:14px;height:14px;opacity:0} .mark.flag{border-color:var(--flag,currentColor);background:var(--flag,transparent);color:var(--flag-ink,inherit)}
 .done .mark{background:var(--mark,currentColor);border-color:var(--mark,currentColor)} .done .mark span{opacity:0} .done .mark svg{opacity:1;color:var(--mark-ink,var(--rail))} main .done .mark{--mark-ink:var(--bg)} #list [aria-current=true].done .mark{--mark-ink:var(--rail-on)}
-:is([data-look=project],[data-look=mono]) .mark.flag{--flag:light-dark(#b3171f,#ff9a94);--flag-ink:light-dark(#fff,#2a0b0a)} :is([data-look=project],[data-look=mono]) .done .mark.flag{--mark:var(--flag);--mark-ink:var(--flag-ink)!important}
+:is([data-look=project],[data-look=mono]) .mark.flag{--flag:light-dark(#b3171f,#ff9a94);--flag-ink:light-dark(#fff,#2a0b0a)} :is([data-look=project],[data-look=mono],[data-look=edition]) .done .mark.flag{background:var(--mark,currentColor);border-color:var(--mark,currentColor);color:inherit;box-shadow:0 0 0 1.5px var(--under,var(--rail)),0 0 0 3px var(--flag)} main .done .mark.flag{--under:var(--bg)} #list [aria-current=true].done .mark.flag{--under:var(--rail-on)}
 :is([data-look=swiss],[data-look=gate]) .mark{width:28px;height:20px;border-radius:2px;background:var(--rail-on);border-color:var(--rail-on);color:var(--rail-on-ink);font-weight:700;font-size:12px} :is([data-look=swiss],[data-look=gate]) .done .mark{background:transparent;border-color:currentColor;color:inherit;--mark-ink:currentColor} :is([data-look=swiss],[data-look=gate]) main .mark{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)} :is([data-look=swiss],[data-look=gate]) main .done .mark{background:transparent;color:var(--accent);--mark-ink:currentColor}
 :is([data-look=swiss],[data-look=gate]) #list .done .mark{--mark-ink:currentColor!important}
 [data-look=gate] #list .mark{background:#1c4f6b;border-color:#1c4f6b;color:#fff} [data-look=gate] #list .done .mark{background:transparent;color:inherit} [data-look=swiss] :is(#list,main) :not(.done)>.mark.flag{background:#d9000d;border-color:#d9000d;color:#fff} [data-look=gate] :is(#list,main) :not(.done)>.mark.flag{background:#ffd400;border-color:#ffd400;color:#10212b} [data-look=gate] #list [aria-current=true]:not(.done) .mark{background:#10212b;border-color:#10212b;color:#ffd400}
 [data-look=course] .mark{border:2px solid #a8105f;color:#8a0b4d;background:#fff} [data-look=course] .mark.flag{box-shadow:0 0 0 2.5px #fff,0 0 0 4.5px #a8105f} [data-look=course] .done .mark{background:#a8105f;--mark-ink:#fff!important} [data-look=course] #list li+li button::before{content:"";position:absolute;left:18.5px;top:-7px;height:14px;width:2px;background:#a8105f} [data-look=course] #list button{content-visibility:visible}
 [data-look=proof] .mark{color:#1746c7;border-color:transparent;font-size:12.5px} [data-look=proof] .mark.flag{color:#c01722;border-color:#c01722;border-radius:48% 52% 55% 45%} [data-look=proof] .done .mark{background:transparent;border-color:transparent;--mark-ink:#1746c7!important} [data-look=proof] .mark svg{width:20px;height:20px}
-[data-look=edition] .mark{border-radius:0;border-width:1px;width:21px;height:21px} [data-look=edition] .mark.flag{--flag:#a92813;--flag-ink:#fff} [data-look=edition] .done .mark.flag{--mark:#a92813;--mark-ink:#fff!important}
-[data-look=atlas] .mark{border:0;color:transparent} [data-look=atlas] .mark::before{content:"";width:var(--star,8px);height:var(--star,8px);border-radius:50%;background:#f4f1e6;position:absolute} [data-look=atlas] .mark.flag{border:2px solid #ff7a5c} [data-look=atlas] .done .mark{background:transparent} [data-look=atlas] .done .mark::before{background:#5d6d97} [data-look=atlas] .done .mark svg{--mark-ink:#fff;color:#fff}
+[data-look=edition] .mark{border-radius:0;border-width:1px;width:21px;height:21px} [data-look=edition] .mark.flag{--flag:#a92813;--flag-ink:#fff}
+[data-look=atlas] .mark{border:0;border-radius:0;width:40px;grid-template-columns:20px 20px;color:inherit} [data-look=atlas] .mark::before{content:"";grid-column:1;width:var(--star,8px);height:var(--star,8px);border-radius:50%;background:#f4f1e6} [data-look=atlas] .mark span{opacity:1!important;grid-column:2;color:var(--soft)} [data-look=atlas] .mark.flag::before{box-shadow:0 0 0 2px var(--rail),0 0 0 4px #ff7a5c} [data-look=atlas] .done .mark{background:transparent} [data-look=atlas] .done .mark::before{width:17px;height:17px;background:#5d6d97} [data-look=atlas] .mark svg{inset:0 auto 0 3px;margin:auto 0;--mark-ink:#fff!important}
 [data-look=script] .mark{border:0;border-radius:0} [data-look=script] .mark.flag{color:#a80f26} [data-look=script] .mark.flag::after{content:"";position:absolute;inset:auto 2px -1px;height:2.5px;background:#a80f26} [data-look=script] .done .mark{background:transparent;--mark-ink:#1c1c1c!important}
 [data-look=script]{--part-0:#ffc9d6;--part-1:#bfe0ff;--part-2:#fff0a0;--part-3:#c8f0c0;--part-4:#ffd3a8;--part-5:#ded6ff}
 [data-look=script] [data-part="0"]{--part:var(--part-0)} [data-look=script] [data-part="1"]{--part:var(--part-1)} [data-look=script] [data-part="2"]{--part:var(--part-2)} [data-look=script] [data-part="3"]{--part:var(--part-3)} [data-look=script] [data-part="4"]{--part:var(--part-4)} [data-look=script] [data-part="5"]{--part:var(--part-5)}
@@ -142,7 +142,7 @@ body:not([data-view=workbench]) #tabs{grid-column:1/-1;flex-direction:row;overfl
 
 /* ---------- map ---------- */
 .map{position:relative;isolation:isolate} .map>svg{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;overflow:visible}
-.layer{padding:14px 16px 18px;background:var(--wash);border-radius:var(--round);margin-bottom:46px} .layer h3{font-size:14px;margin-bottom:12px} .nodes{display:flex;flex-wrap:wrap;justify-content:center;gap:14px 26px}
+.layer{padding:14px 16px 18px;background:var(--wash);border-radius:var(--round);margin-bottom:46px} .layer h3{position:relative;z-index:2;width:fit-content;padding-right:8px;background:inherit;font-size:14px;margin-bottom:12px} .layer{background-clip:padding-box} .nodes{display:flex;flex-wrap:wrap;justify-content:center;gap:14px 26px}
 .node{position:relative;z-index:2;display:grid;grid-template-columns:auto auto;gap:0 9px;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:var(--round);padding:8px 12px;max-width:270px;transition:transform .16s var(--out)} .node:active{transform:scale(.98)} .node b{font:600 13px/1.35 var(--mono);overflow-wrap:anywhere} .node .num{font-size:12.5px;grid-column:2} .node .mark{grid-row:1/3}
 .node.near{border-color:var(--accent)} .node.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 .edge{fill:none;stroke:var(--soft);stroke-width:1.4;opacity:.65} .edge.on{stroke:var(--accent);stroke-width:2.4;opacity:1} .edge.off{opacity:.15}
@@ -152,17 +152,19 @@ body:not([data-view=workbench]) #tabs{grid-column:1/-1;flex-direction:row;overfl
 @starting-style{#peek:not(.quick){transform:translateX(14px);opacity:0}}
 body:not([data-view=workbench]) #peek{top:var(--bar,0px);height:calc(100dvh - var(--bar,0px))} [data-view=guided] #peek{padding-bottom:62px}
 #peek .top{position:sticky;top:0;left:0;z-index:2;background:var(--panel);padding:14px 18px;border-bottom:1px solid var(--line)} #peek .top>*+*{margin-top:9px} #peek h2{font:600 14.5px/1.45 var(--mono);margin:0;padding-right:40px} #peek .close{position:absolute;right:10px;top:8px;margin:0;width:34px;height:34px;display:grid;place-items:center;border-radius:var(--round)} .close svg{width:16px;height:16px}
-#peek .more{padding:14px 18px;border-bottom:1px solid var(--line)} #peek .more>*+*{margin-top:9px} .acts{display:flex;gap:8px} .acts .main{flex:1}
+#peek .wrapper{margin-left:auto;display:flex;gap:7px;align-items:center;font-size:13.5px;cursor:pointer} #peek .more{padding:14px 18px;border-bottom:1px solid var(--line)} #peek .more>*+*{margin-top:9px} .acts{display:flex;gap:8px} .acts .main{flex:1}
 .diff{font:12.5px/1.65 var(--mono);padding:6px 0 40px;min-width:100%;width:max-content}
 .diff>div{display:grid;grid-template-columns:46px 46px auto;white-space:pre;content-visibility:auto;contain-intrinsic-height:21px;padding-right:20px} .diff>.a{grid-template-columns:46px 46px auto 1fr}
 .diff i{font-style:normal;color:var(--soft);text-align:right;padding-right:10px;user-select:none;font-variant-numeric:tabular-nums} .diff .a{background:var(--add)} .diff .d{background:var(--cut)} .diff .h{color:var(--soft);background:var(--wash)} .diff .hit{background:var(--hit);color:var(--hit-ink)} .diff .hit i{color:inherit}
-.diff .note{display:block;position:sticky;left:0;width:min(100cqw,640px);white-space:normal;font:14px/1.5 var(--font);background:var(--bg);color:var(--ink);padding:12px 18px;border-block:1px solid var(--line);content-visibility:visible} .note .title{margin-bottom:4px} .diff.new>div:not(.note){grid-template-columns:46px auto} .diff.new>.a:not(.note){grid-template-columns:46px auto 1fr} .diff.new i:first-child{display:none} #peek{container-type:inline-size}
+.diff .note{display:block;position:sticky;left:0;width:100cqw;white-space:normal;font:14px/1.5 var(--font);background:var(--bg);color:var(--ink);padding:12px 18px;border-block:1px solid var(--line);content-visibility:visible} .note .title{margin-bottom:4px} .diff.new>div:not(.note){grid-template-columns:46px auto} .diff.new>.a:not(.note){grid-template-columns:46px auto 1fr} .diff.new i:first-child{display:none} #peek{container-type:inline-size}
+
+.note .prose{max-width:66ch} .diff.wrap{width:auto} .diff.wrap>div:not(.note){white-space:pre-wrap;overflow-wrap:anywhere;grid-template-columns:46px 46px minmax(0,1fr) auto;contain-intrinsic-height:auto 21px} .diff.new.wrap>div:not(.note){grid-template-columns:46px minmax(0,1fr) auto}
 
 /* ---------- screens, listen, looks ---------- */
 .shots{display:flex;flex-wrap:wrap;gap:32px;align-items:flex-start} .shots figure{margin:0;flex:0 1 auto;max-width:min(100%,460px)} .shots img,.shots video{display:block;max-width:100%;max-height:560px;border:1px solid var(--line);border-radius:min(var(--round),6px)} .zoom{cursor:zoom-in} .zoom[aria-expanded=true]{cursor:zoom-out} .zoom[aria-expanded=true] img{max-height:none} .shots figure:has([aria-expanded=true]){flex-basis:100%;max-width:100%} figcaption{margin:6px 0 8px;font-size:14.5px} figcaption ul{padding-left:18px}
 .player{display:flex;flex-wrap:wrap;gap:8px;align-items:center} .player .main{min-width:88px} .para{display:block;width:100%;padding:12px 16px;border-radius:var(--round);max-width:74ch;line-height:1.7;font-size:16px} .para.on{background:var(--wash)}
 #looks,#help{border:1px solid var(--line);border-radius:calc(var(--round) + 4px);background:var(--bg);color:var(--ink);padding:18px;width:min(430px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;box-shadow:0 18px 50px -12px rgb(0 0 0/.35);transition:opacity .16s var(--out),transform .16s var(--out)} #looks{position:fixed;inset:auto;margin:0;transform-origin:top left} @starting-style{#looks:popover-open{opacity:0;transform:scale(.97)}} #help::backdrop{background:rgb(0 0 0/.35)}
-#looks h2,#help h2{font-size:17px;margin-bottom:4px} .choices{border:0;padding:0;margin:14px 0 0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px} .choices label{position:relative;display:grid;gap:7px;padding:8px;border:1px solid var(--line);border-radius:var(--round);font-size:13px;line-height:1.3;cursor:pointer} .choices input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer} .choices label:has(:checked){border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);font-weight:600} .choices label:has(:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+#looks .btn{width:100%;margin-top:14px} #looks h2,#help h2{font-size:17px;margin-bottom:4px} .choices{border:0;padding:0;margin:14px 0 0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px} .choices label{position:relative;display:grid;gap:7px;padding:8px;border:1px solid var(--line);border-radius:var(--round);font-size:13px;line-height:1.3;cursor:pointer} .choices input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer} .choices label:has(:checked){border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);font-weight:600} .choices label:has(:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
 .swatch{display:grid;grid-template-columns:34% 1fr;height:46px;overflow:hidden;border-radius:4px;background:var(--bg);border:1px solid #8883} .swatch i:first-child{background:var(--rail)} .swatch i:last-child{align-self:end;justify-self:start;margin:8px;width:26px;height:9px;border-radius:2px;background:var(--accent)}
 .swatch[data-look=script] i:first-child{background:linear-gradient(var(--part-0) 25%,var(--part-1) 0 50%,var(--part-2) 0 75%,var(--part-3) 0)}
 #help dl{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;margin:14px 0 16px;align-items:center} #help dd{margin:0} kbd{display:inline-block;min-width:24px;text-align:center;padding:1px 7px;border:1px solid var(--line);border-radius:4px;background:var(--panel);font:13px var(--mono)} #help label{display:flex;gap:10px;align-items:center;margin-bottom:16px}
@@ -176,11 +178,11 @@ body:not([data-view=workbench]) #peek{top:var(--bar,0px);height:calc(100dvh - va
   #app,#app.open,body[data-view] #app,body[data-view] #app.open{display:block} #app.open main{display:block!important}
   body[data-view] #rail{position:sticky;top:calc(-1*var(--fold,0px));z-index:4;height:auto;display:flex;flex-direction:column;align-items:stretch} #queue{display:none!important} body[data-view] #head{padding:16px 16px 0} body[data-view=workbench][data-look=swiss] #head,body[data-look=swiss][data-view] #head{padding-right:98px} body[data-view] #tools{padding:12px 16px 4px} body[data-view] #tools{flex-wrap:nowrap} .seg{flex:1 1 auto} .tool{flex:0 0 auto} .tool.keys,.seg label:has([value=tabs]:not(:checked)),.seg:has([value=tabs]:checked) label:has([value=workbench]){display:none} body[data-view] .meter{max-width:none} .seg label,.tool,.btn,#tabs button,.choices label,.close{min-height:44px} 
   body[data-view] #tabs{flex-direction:row;overflow-x:auto;padding:8px 10px;scrollbar-width:none;gap:2px}
-  main,body[data-view] main{padding:24px 16px 80px} [data-view=guided] main{padding-bottom:130px} .verdict{font-size:32px} .file{grid-template-columns:24px auto minmax(0,1fr);gap:6px 10px} .file .num{grid-column:3;order:3} .file input{width:22px;height:22px} .link{padding:4px 0}
-  body[data-view] #peek{position:fixed;inset:auto 0 0 0;top:auto;height:82dvh;border:0;z-index:8;padding-bottom:0;border-radius:14px 14px 0 0;box-shadow:0 -14px 44px rgb(0 0 0/.3)} @starting-style{body[data-view] #peek:not(.quick){transform:translateY(40px);opacity:0}} #peek .close{width:44px;height:44px;top:4px;right:4px}
-  [data-view=guided] #next{padding:10px 16px} #next .soft{display:none} .choices{grid-template-columns:repeat(2,1fr)}
+  main,body[data-view] main{padding:24px 16px 80px} [data-view=guided] main{padding-bottom:130px} .verdict{font-size:32px} .file{grid-template-columns:30px auto minmax(0,1fr);gap:6px 10px} .file .num{grid-column:3;order:3} .file input{width:28px;height:28px} .link{padding:4px 0}
+  body[data-view] #peek{position:fixed;inset:auto 0 0 0;top:auto;height:82dvh;border:0;z-index:8;padding-bottom:0;border-radius:14px 14px 0 0;box-shadow:0 0 0 100vmax rgb(0 0 0/.4)} @starting-style{body[data-view] #peek:not(.quick){transform:translateY(40px);opacity:0}} #peek .close{width:44px;height:44px;top:4px;right:4px}
+  [data-view=guided] #next{padding:10px 16px} #tabs{mask-image:linear-gradient(to right,#000 calc(100% - 30px),transparent);padding-right:34px!important} #looks{inset:auto 12px 12px!important;width:auto;padding:14px} #looks .swatch{height:30px} #looks .swatch i:last-child{margin:5px} #looks p{display:none} .choices{margin-top:10px} .choices label{padding:6px;font-size:12.5px}
 }
-@media (prefers-reduced-motion:reduce){*,*::before{transition-duration:.01ms!important} @starting-style{#peek:not(.quick),#looks:popover-open,body[data-view] #peek:not(.quick){transform:none}}}
+@media (prefers-reduced-motion:reduce){*,*::before{transition:none!important} @starting-style{#peek:not(.quick),#looks:popover-open,body[data-view] #peek:not(.quick){transform:none}}}
 </style>
 </head>
 <body data-view="workbench" data-look="project">
@@ -201,7 +203,7 @@ body:not([data-view=workbench]) #peek{top:var(--bar,0px);height:calc(100dvh - va
     <nav id="queue" aria-label="Changed files"><div class="sort" id="sort"></div><ol id="list"></ol></nav>
   </div>
   <main id="main" tabindex="-1"></main>
-  <aside id="peek" aria-label="File diff" hidden></aside>
+  <aside id="peek" tabindex="-1" aria-label="File diff" hidden></aside>
 </div>
 <div id="next"></div>
 <div id="looks" popover></div>
@@ -248,6 +250,7 @@ for (const f of files) { const n = f.path.split("/").pop(); names.set(n, (names.
 const base = path => { const parts = path.split("/"), n = parts.pop(); return names.get(n) > 1 && parts.length ? parts.pop() + "/" + n : n; };
 const tag = (word, cls = word) => el("span.tag." + cls.replace(/\W+/g, "-"), {}, word);
 const size = f => el("span.num", {}, el("span.add", {}, "+" + f.added), " ", el("span.del", {}, "−" + f.deleted));
+const brief = f => [f.added && "+" + f.added, f.deleted && "−" + f.deleted].filter(Boolean).join(" ") || "0";
 const fileLink = (path, line, label) => byPath.has(path)
   ? el("button.link", {title: path, onclick: () => peek(path, line)}, label || short(path) + (line ? ":" + line : ""))
   : el("span.link", {}, path + (line ? ":" + line : ""));
@@ -288,7 +291,7 @@ function drawQueue() {
   queue = [...toRead].sort(ORDERS[order][1]);
   queue.forEach((f, i) => { f.n = i + 1; });
   $("list").replaceChildren(...queue.map(f => el("li", {}, el("button" + (seen.has(f.path) ? ".done" : ""), {"data-path": f.path, "data-part": part.has(f.path) ? part.get(f.path) % 6 : "", title: f.path + (f.because.length ? "\n" + f.because.join(", ") : ""),
-    "aria-current": String(f.path === current), onclick: () => peek(f.path)}, mark(f, f.n), el("b", {}, base(f.path)), el("span.num", {}, "+" + f.added), el("span.hide", {"data-said": f.path}, seen.has(f.path) ? "reviewed" : "")))));
+    "aria-current": String(f.path === current), onclick: () => peek(f.path)}, mark(f, f.n), el("b", {}, base(f.path)), el("span.num", {}, brief(f)), f.because.length && el("span.hide", {}, ", " + f.because.join(", ")), el("span.hide", {"data-said": f.path}, seen.has(f.path) ? ", reviewed" : "")))));
   $("files").replaceChildren(...queue.map(f => el("li.file" + (seen.has(f.path) ? ".done" : ""), {"data-path": f.path}, seenBox(f.path), mark(f, f.n), fileLink(f.path), size(f),
     el("p.why", {}, rich(f.summary)), f.because.length && el("p.because", {}, f.because.join(", ")))));
   document.querySelectorAll(".node").forEach(n => { const f = byPath.get(n.dataset.node); if (f.n) n.querySelector(".mark").replaceWith(mark(f, f.n)); });
@@ -310,7 +313,7 @@ function setSeen(path, on) {
   keep.set(pr.head, JSON.stringify([...seen]));
   document.querySelectorAll("[data-seen]").forEach(n => { if (n.dataset.seen === path) n.checked = on; });
   document.querySelectorAll("[data-path],[data-node]").forEach(n => { if ((n.dataset.path || n.dataset.node) === path) n.classList.toggle("done", on); });
-  document.querySelectorAll("[data-said]").forEach(n => { if (n.dataset.said === path) n.textContent = on ? "reviewed" : ""; });
+  document.querySelectorAll("[data-said]").forEach(n => { if (n.dataset.said === path) n.textContent = on ? ", reviewed" : ""; });
   drawProgress();
 }
 const left = () => queue.filter(f => !seen.has(f.path));
@@ -324,7 +327,7 @@ function drawHead() {
       svg("g", {id: "hand", fill: "#d9000d"}, svg("path", {d: "M48.200 62h3.600V24h-3.600z"}), svg("circle", {cx: 50, cy: 22, r: 6.5}), svg("circle", {cx: 50, cy: 50, r: 3.5}))),
     el("h1", {}, pr.url ? el("a", {href: pr.url, rel: "noreferrer", target: "_blank"}, pr.title) : pr.title),
     el("p", {}, `${pr.repo}, by ${pr.author}. ${plural(files.length, "file")}, +${total.added.toLocaleString()} −${total.deleted.toLocaleString()}`),
-    el("p", {id: "count"}), el("div.meter", {"aria-hidden": "true"}, el("i", {id: "fill"})));
+    el("p", {}, el("span", {id: "count"}), files.length > toRead.length && [", ", el("button", {style: "text-decoration:underline;text-underline-offset:3px", onclick: () => { show("Overview"); $("aside").scrollIntoView({block: "center"}); }}, plural(files.length - toRead.length, "file") + " set aside")]), el("div.meter", {"aria-hidden": "true"}, el("i", {id: "fill"})));
 }
 function drawProgress() {
   const done = toRead.length - left().length, share = toRead.length ? done / toRead.length : 1;
@@ -332,17 +335,21 @@ function drawProgress() {
   $("fill").style.transform = `scaleX(${share})`; $("hand").style.transform = `rotate(${share * 360}deg)`;
   $("state-Files").textContent = `${done}/${toRead.length}`;
   const next = left()[0];
-  $("start").replaceChildren(next ? el("button.btn.main", {onclick: () => peek(next.path)}, done ? "Continue with " + base(next.path) : "Start with " + base(next.path)) : el("p", {}, "You have reviewed every file. ", pr.url && el("a", {href: pr.url, rel: "noreferrer", target: "_blank"}, "Decide on GitHub")));
+  $("start").replaceChildren(next ? el("button.btn.main", {onclick: () => peek(next.path)}, done ? "Continue with " + base(next.path) : "Start with " + base(next.path)) : el("p", {}, toRead.length ? "You have reviewed every file." : "No file needs reading: everything was set aside."), pr.url && el("a.btn", {href: pr.url, rel: "noreferrer", target: "_blank", style: "text-decoration:none"}, "Decide on GitHub"));
+  drawNext();
 }
 
 // ---------- slices ----------
-const failing = pr.checks.filter(c => !["success", "skipped", "neutral"].includes(c.result));
+const ran = review.tests.filter(t => t.result !== "not run").length;
+const checks = {passed: pr.checks.filter(c => c.result === "success"), skipped: pr.checks.filter(c => ["skipped", "neutral"].includes(c.result)), running: pr.checks.filter(c => !c.result || ["pending", "queued", "in_progress", "expected"].includes(c.result))};
+const failing = pr.checks.filter(c => !Object.values(checks).some(list => list.includes(c)));
 function needs() {
   const rank = {high: 0, medium: 1, low: 2}, out = [], add = (kind, art, title, note, label, go) => out.push(el("li." + kind, {}, el(go ? "button" : "div", go ? {onclick: go} : {}, icon(art), el("span", {}, title, note && el("small", {}, note)), el("span.row", {}, label && tag(label), go && icon("go", "go")))));
   const serious = [...review.findings].filter(f => f.severity !== "low").sort((a, b) => rank[a.severity] - rank[b.severity]), minor = review.findings.length - serious.length;
   for (const f of serious.slice(0, 5)) add(f.severity, "problem", rich(f.title), base(f.path) + (f.line ? `, line ${f.line}` : "") + (f.confidence === "plausible" ? ". Not confirmed" : ""), f.severity, byPath.has(f.path) ? () => peek(f.path, f.line) : () => show("Findings"));
   if (serious.length > 5 || minor) add("low", "problem", serious.length > 5 ? plural(serious.length - 5 + minor, "more finding") : plural(minor, "minor finding"), "", "", () => show("Findings"));
   if (failing.length) add("failed", "problem", plural(failing.length, "automated check") + " did not pass", failing.slice(0, 3).map(c => c.name).join(", "), "", null);
+  if (checks.running.length) add("gap", "gap", plural(checks.running.length, "automated check") + " had not finished", checks.running.slice(0, 3).map(c => c.name).join(", "), "", null);
   const bad = review.tests.filter(t => t.result === "failed"), idle = review.tests.filter(t => t.result === "not run");
   if (bad.length) add("failed", "problem", plural(bad.length, "test suite") + " failed", bad.map(t => t.suite).slice(0, 2).join(", "), "failed", () => show("Tests"));
   if (idle.length) add("not-run", "gap", idle.length === review.tests.length ? "Nobody ran the tests for this review" : plural(idle.length, "test suite") + " not run", "", "not run", () => show("Tests"));
@@ -364,9 +371,9 @@ function overview() {
   const verdict = {fits: "The size fits the job", split: "This should be several pull requests", simplify: "This could be much smaller"};
   const heading = {approve: "Approve", "approve after fixes": "Approve after fixes", "request changes": "Request changes", "split first": "Split it first"};
   return [
-    el("div.prose", {}, el("h2.verdict", {}, heading[review.recommendation]), el("p.lede", {}, rich(review.summary))),
+    el("div.prose", {}, el("h2.verdict", {}, heading[review.recommendation]), el("p.lede", {}, rich(review.summary)), el("p.soft", {}, "Suggested by the agent that reviewed this. The decision is yours.")),
     el("div", {}, el("h2", {}, todo.length ? "What needs you" : "Nothing needs you"), todo.length ? el("ul.rows.need", {}, todo) : none("No findings, failures or gaps were recorded. Read the riskiest file before you approve.")),
-    el("div", {id: "start"}),
+    el("div.row", {id: "start"}),
     el("div.prose", {}, el("h2", {}, "Not checked"), review.not_checked.length
       ? el("ul.dots", {}, review.not_checked.map(t => el("li", {}, rich(t)))) : none("Nothing was left out.")),
     el("div.prose", {}, el("h2", {}, verdict[review.scope.decision]), el("p", {}, rich(review.scope.reason))),
@@ -374,10 +381,9 @@ function overview() {
       el("li", {}, el("h3", {}, s.title), el("div.row", {}, s.files.map(p => fileLink(p)))))),
     el("div", {}, el("h2", {}, "Where the changed lines are"), el("div.bars", {}, rows.flatMap(([k, n]) => [
       el("code", {}, ...(short(k + "/").replace(/\/$/, "") || k).split(/(?<=\/)/).flatMap(bit => [bit, el("wbr")])), el("i", {style: `width:${100 * n / max}%`}), el("span.num.soft", {}, n.toLocaleString())]))),
-    pr.checks.length && el("div", {}, el("h2", {}, "Automated checks"), failing.length
-      ? el("div.row", {}, failing.map(c => tag(`${c.name}: ${c.result || "pending"}`, c.result || "pending")))
-      : none(pr.checks.length === 1 ? "The one check passed or was skipped." : `All ${pr.checks.length} passed or were skipped.`)),
-    aside.length && el("div", {}, el("h2", {}, "Set aside, not summarised"), el("ul.rows", {}, aside.map(f =>
+    pr.checks.length && el("div", {}, el("h2", {}, "Automated checks"), el("p", {}, Object.entries({...checks, failed: failing}).filter(([, list]) => list.length).map(([word, list]) => `${list.length} ${word === "running" ? "not finished" : word}`).join(", ") + "."),
+      failing.length && el("div.row", {style: "margin-top:8px"}, failing.map(c => tag(`${c.name}: ${c.result}`, "failed")))),
+    aside.length && el("div", {id: "aside"}, el("h2", {}, "Set aside, not summarised"), el("ul.rows", {}, aside.map(f =>
       el("li", {}, el("div.row", {}, fileLink(f.path), size(f), el("span.soft", {}, f.duplicate_of ? "identical to " + short(f.duplicate_of) : f.kind)))))),
     el("p.soft", {}, `${pr.head_name} into ${pr.base_name}, at commit ${pr.head.slice(0, 7)}.`),
   ];
@@ -387,7 +393,8 @@ function map() {
   review.layers.forEach((layer, i) => box.append(el("div.layer", {"data-part": i % 6}, el("h3", {}, layer.name), el("div.nodes", {},
     layer.files.map(p => el("button.node" + (seen.has(p) ? ".done" : ""), {"data-node": p, title: p, onclick: () => peek(p)},
       byPath.get(p).needs_reading && el("span.mark"), el("b", {}, base(p)), size(byPath.get(p))))))));
-  return [el("div.prose", {}, el("h2", {}, "How the change fits together"), none(review.layers.length ? "From what starts the work to what it ends in. Pick a file to see its diff and what it connects to." : "No parts were mapped.")), box];
+  const words = review.edges.length && el("div", {}, el("h2", {}, "The connections in words"), el("ul.dots", {}, review.edges.map(e => el("li", {}, fileLink(e.from, null, base(e.from)), ` ${e.label} `, fileLink(e.to, null, base(e.to))))));
+  return [el("div.prose", {}, el("h2", {}, "How the change fits together"), none(review.layers.length ? "From what starts the work to what it ends in. Pick a file to see its diff and what it connects to." : "No parts were mapped.")), box, words];
 }
 function drawEdges() {
   const box = $("graph");
@@ -430,7 +437,7 @@ function findings() {
 }
 function tests() {
   return [
-    el("div", {}, el("h2", {}, review.tests.length ? "What the tests prove" : "No tests were found"), review.tests.length ? el("ul.rows", {}, review.tests.map(t => el("li", {},
+    el("div", {}, el("h2", {}, !review.tests.length ? "No tests were found" : ran ? "What the tests prove" : "What the tests would check, if someone ran them"), review.tests.length ? el("ul.rows", {}, review.tests.map(t => el("li", {},
       el("div.row", {}, el("h3.mono", {}, t.suite), tag(t.result)), el("p", {}, el("code", {}, t.command)),
       el("ul.dots", {}, t.verifies.map(v => el("li", {}, rich(v)))),
       t.covers.length && el("div.row", {}, el("span.soft", {}, "covers"), t.covers.map(p => fileLink(p, null, base(p))))))) : none("Nothing in the review shows that this change was tested.")),
@@ -514,35 +521,47 @@ function peek(path, line) {
     if (k !== "-") b++;
   }
   const links = review.edges.filter(e => e.from === path || e.to === path), loose = found.filter(x => !placed.has(x)), i = queue.indexOf(f);
-  const more = [links.length && el("ul.dots", {}, links.map(e => e.from === path
-      ? el("li", {}, el("span.soft", {}, "to "), fileLink(e.to, null, base(e.to)), ": " + e.label)
-      : el("li", {}, el("span.soft", {}, "from "), fileLink(e.from, null, base(e.from)), ": " + e.label))),
+  const held = box.contains(document.activeElement) && document.activeElement.closest(".acts") && document.activeElement.textContent === "Previous" ? "back" : document.activeElement.closest?.("#peek .acts") ? "on" : "";
+  const wrap = (keep.get("wrap") || (f.kind === "docs" || /\.(md|mdx|txt)$/.test(path) || innerWidth <= 900 ? "on" : "off")) === "on";
+  out.classList.toggle("wrap", wrap);
+  const more = [f.summary && el("p", {}, rich(f.summary)), f.old_path && el("p.soft", {}, "Was " + f.old_path), links.length && el("ul.dots", {}, links.map(e => e.from === path
+      ? el("li", {}, `This file ${e.label} `, fileLink(e.to, null, base(e.to)))
+      : el("li", {}, fileLink(e.from, null, base(e.from)), ` ${e.label} this file`))),
     ...loose.map(x => el("div", {}, finding(x)))].filter(Boolean);
   box.dataset.part = part.has(path) ? part.get(path) % 6 : "";
   box.classList.toggle("quick", quick);
   box.replaceChildren(el("div.top", {},
-    el("h2", {title: path}, short(path)), el("button.close", {"aria-label": "Close diff", onclick: closePeek}, icon("close")),
-    el("div.row", {}, size(f), tag(f.kind), f.old_path && el("span.soft", {}, "was " + f.old_path), f.because?.length && el("span.soft", {}, f.because.join(", "))),
-    f.summary && el("p", {}, rich(f.summary)),
+    el("h2", {title: path}, short(path)), el("button.close", {"aria-label": "Close diff", onclick: () => closePeek()}, icon("close")),
+    el("div.row", {}, size(f), tag(f.kind), f.cut > 0 && tag(`${f.cut.toLocaleString()} lines not shown`, "medium"), f.because?.length && el("span.soft", {}, f.because.join(", ")),
+      f.patch.length && el("label.wrapper", {}, el("input", {type: "checkbox", checked: wrap, onchange: e => { keep.set("wrap", e.target.checked ? "on" : "off"); out.classList.toggle("wrap", e.target.checked); }}), "Wrap lines")),
     f.needs_reading && el("div.acts", {}, el("button.btn", {disabled: i < 1, onclick: () => step(-1)}, "Previous"), el("button.btn.main", {onclick: reviewAndNext}, seen.has(path) ? "Next file" : left().length === 1 && left()[0] === f ? "Mark reviewed" : "Mark reviewed, next file"), seen.has(path) && el("button.btn", {onclick: () => { setSeen(path, false); peek(path); }}, "Undo"))),
     more.length ? el("div.more", {}, more) : "",
     f.patch.length ? out : el("div.more", {}, none(f.duplicate_of ? "Identical to " + short(f.duplicate_of) : ["generated", "binary", "link"].includes(f.kind) ? "The diff is left out of this page." : "No text changes.")),
     f.cut ? el("div.more", {}, none(`${f.cut.toLocaleString()} more diff lines are not shown here.`)) : "");
   box.hidden = false; $("app").classList.add("open");
   box.scrollTop = 0;
-  if (hit) box.scrollTop = Math.max(0, hit.getBoundingClientRect().top - box.getBoundingClientRect().top - box.querySelector(".top").offsetHeight - 80);
+  if (hit) aim(box, hit);
   document.querySelectorAll("#list button").forEach(n => { const on = n.dataset.path === path; n.setAttribute("aria-current", String(on)); if (on) n.scrollIntoView({block: "nearest"}); });
-  box.querySelector(".close").focus({preventScroll: true});
+  // A second Enter must do the same thing again, so focus stays on the button that was used. Otherwise the panel takes it, and Space scrolls.
+  box.setAttribute("aria-label", "Diff of " + short(path));
+  (held === "on" ? box.querySelector(".acts .main") : held === "back" ? box.querySelector(".acts .btn:not(:disabled)") : box).focus({preventScroll: true});
   say(short(path) + (i >= 0 ? `, file ${i + 1} of ${queue.length}` : ""));
   drawEdges();
 }
-function closePeek() {
+// Rows off screen have only a guessed height until they are drawn, so aim again until the line stays put.
+function aim(box, row, tries = 8) {
+  const off = row.getBoundingClientRect().top - box.getBoundingClientRect().top - box.querySelector(".top").offsetHeight - 80;
+  box.scrollTop += off;
+  if (tries && row.isConnected) requestAnimationFrame(() => aim(box, row, Math.abs(off) > 2 ? tries - 1 : Math.min(tries - 1, 1)));
+}
+function closePeek({focus = true} = {}) {
   current = null; $("peek").hidden = true; $("app").classList.remove("open"); drawEdges();
   document.querySelectorAll("#list button").forEach(n => n.setAttribute("aria-current", "false"));
+  if (!focus) return;
   if (opener?.isConnected && opener.offsetParent) opener.focus({preventScroll: true}); else $("main").focus({preventScroll: true});
 }
 function step(by) {
-  const i = queue.findIndex(f => f.path === current), next = queue[i < 0 ? 0 : i + by];
+  const i = queue.findIndex(f => f.path === current), next = i < 0 ? left()[0] || queue[0] : queue[i + by];
   if (next) peek(next.path);
 }
 function reviewAndNext() {
@@ -550,7 +569,7 @@ function reviewAndNext() {
   setSeen(current, true);
   const next = queue.slice(i + 1).find(f => !seen.has(f.path)) || left()[0];
   if (next) return peek(next.path);
-  closePeek(); show("Overview"); say("All files reviewed");
+  closePeek({focus: false}); show("Overview"); $("main").focus({preventScroll: true}); say("All files reviewed");
 }
 
 // ---------- layouts and looks ----------
@@ -569,6 +588,7 @@ function setView(name) {
   document.body.dataset.view = VIEWS[name] ? name : "workbench"; keep.set("view", document.body.dataset.view);
   $("tabs").setAttribute("aria-orientation", name === "workbench" ? "vertical" : "horizontal");
   measure();
+  $("tab-" + slice)?.scrollIntoView({block: "nearest", inline: "center"});
 }
 function measure() {
   const top = document.body.dataset.view !== "workbench" || innerWidth <= 900, bar = $("rail").offsetHeight, tabs = $("tabs").offsetHeight;
@@ -578,15 +598,19 @@ function measure() {
 }
 const choice = (group, all, now, pick, art) => Object.entries(all).map(([key, name]) => el("label", {}, art?.(key), el("input", {type: "radio", name: group, value: key, checked: key === now, onchange: () => pick(key)}), name));
 function tools() {
-  const look = el("button.tool", {"aria-haspopup": "dialog", onclick: () => {
-    const box = $("looks"), at = look.getBoundingClientRect();
-    box.togglePopover();
+  const look = el("button.tool", {}, "Look: ", el("span", {id: "look-name"})), box = $("looks");
+  look.popoverTargetElement = box;
+  box.addEventListener("toggle", e => {
+    if (e.newState !== "open") return;
+    const at = look.getBoundingClientRect();
     box.style.left = Math.max(12, Math.min(at.left, innerWidth - box.offsetWidth - 12)) + "px"; box.style.top = Math.max(12, Math.min(at.bottom + 6, innerHeight - box.offsetHeight - 12)) + "px";
-  }}, "Look: ", el("span", {id: "look-name"}));
+    box.querySelector(":checked").focus({preventScroll: true});
+  });
   $("tools").append(el("fieldset.seg", {}, el("legend.hide", {}, "Layout"), choice("view", VIEWS, document.body.dataset.view, setView)), look,
     el("button.tool.keys", {onclick: () => $("help").showModal()}, "Keys"));
   $("looks").append(el("h2", {}, "Look"), el("p.soft", {}, brand.source ? ["“This project” uses the colour in ", el("code", {}, brand.source), "."] : "“This project” gets its colour from the repository’s name."),
-    el("fieldset.choices", {}, el("legend.hide", {}, "Look"), choice("look", LOOKS, document.body.dataset.look, setLook, key => el("span.swatch", {"data-look": key, "aria-hidden": "true"}, el("i"), el("i")))));
+    el("fieldset.choices", {}, el("legend.hide", {}, "Look"), choice("look", LOOKS, document.body.dataset.look, setLook, key => el("span.swatch", {"data-look": key, "aria-hidden": "true"}, el("i"), el("i")))),
+    el("button.btn", {onclick: () => $("looks").hidePopover()}, "Done"));
   const keys = [["J", "Next file"], ["K", "Previous file"], ["X", "Mark reviewed and go on"], ["1 to 7", "Open a slice"], ["/", "Find a file"], ["Esc", "Close the diff"], ["?", "Show this list"]];
   $("help").append(el("h2", {id: "help-title"}, "Keys"), el("dl", {}, keys.flatMap(([k, what]) => [el("dt", {}, el("kbd", {}, k)), el("dd", {}, what)])),
     el("label", {}, el("input", {type: "checkbox", checked: keep.get("keys", "on") === "on", onchange: e => keep.set("keys", e.target.checked ? "on" : "off")}), "Use single-key shortcuts"),
@@ -598,21 +622,28 @@ function tools() {
 
 // ---------- slices, in the order the guided layout walks them ----------
 const minutes = Math.max(1, Math.round(review.listen.join(" ").split(/\s+/).length / 150));
-const ran = review.tests.filter(t => t.result !== "not run").length;
 const SLICES = [["Overview", overview, ""], ["Findings", findings, String(review.findings.length)], ["Files", fileList, ""], ["Map", map, ""],
   ["Tests", tests, !review.tests.length ? "none" : ran ? `${ran}/${review.tests.length} run` : "not run"], ["Screens", screens, review.screens.length ? String(review.screens.length) : "none"], ["Listen", listen, minutes + " min"]];
 let slice = "Overview";
+function drawNext() {
+  if (!$("tab-Listen")) return;
+  const i = SLICES.findIndex(([n]) => n === slice), go = to => { show(SLICES[to][0]); $("main").focus({preventScroll: true}); }, after = SLICES[i + 1], unread = slice === "Files" && left()[0];
+  $("tab-Files").classList.toggle("been", !left().length);
+  $("next").replaceChildren(el("button.btn", {disabled: i === 0, onclick: () => go(i - 1)}, "Back"), el("span.soft", {}, `${i + 1} of ${SLICES.length}`), el("span.row", {style: "flex-wrap:nowrap"},
+    unread && el("button.btn", {onclick: () => go(i + 1)}, "Skip to " + after[0]),
+    unread ? el("button.btn.main", {onclick: () => peek(unread.path)}, "Read next file") : after ? el("button.btn.main", {onclick: () => go(i + 1)}, "Next: " + after[0]) : el("button.btn.main", {onclick: () => go(0)}, "Decide")));
+}
 function show(name) {
   slice = name;
+  // Where the diff covers the slice, choosing a slice puts the diff away.
+  if (!$("peek").hidden && innerWidth <= (document.body.dataset.view === "workbench" ? 1180 : 900)) closePeek({focus: false});
   SLICES.forEach(([n]) => {
     const on = n === name, tab = $("tab-" + n);
     tab.setAttribute("aria-selected", String(on)); tab.tabIndex = on ? 0 : -1; $("s-" + n).hidden = !on;
-    if (on) { tab.classList.add("been"); tab.scrollIntoView({block: "nearest", inline: "nearest"}); }
+    if (on) { if (n !== "Files") tab.classList.add("been"); tab.scrollIntoView({block: "nearest", inline: "nearest"}); }
   });
   history.replaceState(null, "", "#" + name.toLowerCase());
-  const i = SLICES.findIndex(([n]) => n === name), go = to => { show(SLICES[to][0]); $("main").focus({preventScroll: true}); };
-  $("next").replaceChildren(el("button.btn", {disabled: i === 0, onclick: () => go(i - 1)}, i ? "Back to " + SLICES[i - 1][0] : "Back"), el("span.soft", {}, `Step ${i + 1} of ${SLICES.length}`),
-    i + 1 < SLICES.length ? el("button.btn.main", {onclick: () => go(i + 1)}, "Next: " + SLICES[i + 1][0]) : el("button.btn.main", {onclick: () => go(0)}, "Back to the verdict"));
+  drawNext();
   scrollTo(0, 0); drawEdges();
 }
 drawHead(); tools();
@@ -627,6 +658,7 @@ $("tabs").addEventListener("keydown", e => {
 addEventListener("keydown", e => {
   if ($("help").open || $("looks").matches(":popover-open")) return;
   if (e.key === "Escape") { if (!$("peek").hidden) closePeek(); return; }
+  if (e.repeat && e.key.toLowerCase() === "x") return;   // a held key must not tick files nobody read
   if (e.ctrlKey || e.metaKey || e.altKey || e.target.matches("input:not([type=checkbox],[type=radio]),select,textarea,video") || keep.get("keys", "on") !== "on") return;
   const act = {j: () => step(1), k: () => step(-1), x: () => current && byPath.get(current).needs_reading && reviewAndNext(), "?": () => $("help").showModal(), "/": () => { if ($("find").offsetParent) $("find").focus(); else show("Files"); }}[e.key.toLowerCase()]
     || (SLICES[+e.key - 1] && (() => show(SLICES[+e.key - 1][0])));

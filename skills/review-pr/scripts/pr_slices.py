@@ -27,7 +27,8 @@ MAX_IMAGE_BYTES = 5_000_000
 MAX_VIDEO_BYTES = 10_000_000
 BRAND_PATH = re.compile(r"\.(css|scss|less)$|(^|/)(index|layout|_document)\.(html|tsx|jsx)$"
                         r"|(^|/)[^/]*(icon|logo|brand)[^/]*\.svg$|(^|/)manifest\.(json|webmanifest)$", re.IGNORECASE)
-BRAND_COLOR = re.compile(r"(?:theme-color[^>]{0,40}|theme_color\W{1,5}|--[\w-]*(?:brand|primary|accent)[\w-]*\s*:\s*)"
+# Repeats are bounded: this reads files from the pull request, and one could be written to make an open search crawl.
+BRAND_COLOR = re.compile(r"(?:theme-color[^>]{0,40}|theme_color\W{1,5}|--[\w-]{0,40}(?:brand|primary|accent)[\w-]{0,40}\s{0,9}:\s{0,9})"
                          r"#([0-9a-f]{6}|[0-9a-f]{3})\b", re.IGNORECASE)
 ANY_COLOR = re.compile(r"#([0-9a-f]{6}|[0-9a-f]{3})\b", re.IGNORECASE)
 SCREEN_PATH = re.compile(r"\.(html?|css|scss|sass|less|jsx|tsx|vue|svelte|astro|xaml|storyboard|xib|swiftui)$", re.IGNORECASE)
@@ -492,6 +493,8 @@ def check_review(review, facts, out):
                 errors.append(f"screens[{n}]: {screen['video']!r} is not a WebM or MP4 inside {out}")
             elif os.path.getsize(full) > MAX_VIDEO_BYTES:
                 errors.append(f"screens[{n}]: {screen['video']!r} is over {MAX_VIDEO_BYTES // 1_000_000} MB")
+    if not review["listen"]:
+        errors.append("`listen` needs at least one paragraph")
     if bool(review.get("screens")) == bool((review.get("no_screens") or "").strip()):
         errors.append("give either `screens`, or `no_screens` with the reason there are none")
     return errors

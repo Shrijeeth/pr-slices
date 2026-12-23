@@ -11,7 +11,7 @@
   "scripts": {
     "check-frontmatter": "node scripts/check-frontmatter.mjs",
     "test": "python3 -m unittest discover -s tests",
-    "test:capture": "node --test tests/test_capture.mjs"
+    "test:browser": "node --test --test-concurrency=1 --test-timeout=60000 tests/test_capture.mjs tests/test_page.mjs"
   },
   "devDependencies": {
     "playwright": "^1.66.1",

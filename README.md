@@ -86,10 +86,11 @@ build   ──> index.html, github-review.json     checked against the facts
 npm ci
 npm run check-frontmatter
 npm test
+npx playwright install ffmpeg && npm run test:browser   # needs Chrome
 claude plugin validate .
 ```
 
-The first three also run in GitHub Actions on every pull request and every push to `main`. Node.js is needed only for the frontmatter check, not to use the plugin.
+All but the last also run in GitHub Actions on every pull request and every push to `main`. Node.js is needed only for these checks and for screenshots, not to review.
 
 One `skills/` folder serves every agent. Three small manifests point at it, and a test keeps their name, version and description the same:
 

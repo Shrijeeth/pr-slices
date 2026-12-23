@@ -36,7 +36,7 @@ jobs:
       - name: Script tests
         run: npm test
 
-      - name: Recorder test
+      - name: Page and recorder in Chrome
         run: |
           npx playwright install ffmpeg
-          npm run test:capture
+          npm run test:browser
