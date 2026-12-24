@@ -1,11 +1,11 @@
 {
   "name": "pr-slices",
-  "version": "0.3.1",
-  "description": "Review pull requests too large to read line by line, from several angles, on one offline page. Also gets any app running locally, from a monolith to microservices, so its screens can be checked.",
+  "version": "0.4.0",
+  "description": "Review pull requests too large to read line by line, from several angles, on one offline page, or split them into a stack of small ones. Also gets any app running locally, from a monolith to microservices, so its screens can be checked.",
   "author": {
     "name": "Shrijeeth S",
     "url": "https://github.com/Shrijeeth"
   },
   "license": "MIT",
-  "keywords": ["code-review", "pull-request", "github", "ai-generated-code", "visual-qa", "local-development", "docker-compose", "microservices"]
+  "keywords": ["code-review", "pull-request", "stacked-pull-requests", "github", "ai-generated-code", "visual-qa", "local-development", "docker-compose", "microservices"]
 }

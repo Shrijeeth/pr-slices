@@ -1,0 +1,257 @@
+"""Tests for skills/split-pr/scripts/split_pr.py. Run: python3 -m unittest discover -s tests"""
+import contextlib
+import importlib.util
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+spec = importlib.util.spec_from_file_location("split_pr", os.path.join(ROOT, "skills", "split-pr", "scripts", "split_pr.py"))
+tool = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(tool)
+
+NUMBERS = [f"line {n}\n" for n in range(1, 41)]
+
+
+class Split(unittest.TestCase):
+    """Each test gets its own copy of one small repository with a branch that has every kind of change."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.temp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.temp.cleanup)
+        cls.first = os.path.join(os.path.realpath(cls.temp.name), "first")
+        self = cls()
+        self.repo = cls.first
+        os.makedirs(self.repo)
+        self.git("init", "-q", "-b", "main")
+        self.git("config", "user.name", "Me")
+        self.git("config", "user.email", "me@example.invalid")
+        self.put("app.txt", "".join(NUMBERS))
+        self.put("old name.txt", "a\nb\nc\nd\ne\n")
+        self.put("gone.txt", "bye\n")
+        self.put("run.sh", "echo 1\n")
+        self.save("base")
+        self.git("checkout", "-qb", "feature")
+        after = [*NUMBERS[:1], "new 2\n", *NUMBERS[2:20], "extra a\n", "extra b\n", *NUMBERS[20:30], *NUMBERS[31:39], "line 40, and no newline"]
+        self.put("app.txt", "".join(after))
+        self.git("mv", "old name.txt", "new ünï.txt")
+        os.remove(os.path.join(self.repo, "gone.txt"))
+        os.chmod(os.path.join(self.repo, "run.sh"), 0o755)
+        self.put("logo.bin", b"\0\1\2")
+        self.put("notes.md", "\none\n\n\n  two\n  two\n\nthree\nthree")
+        self.save("work", "--author", "Ann <ann@example.invalid>")
+        self.put("lib/a.txt", "a\r\n")
+        self.save("more\n\nCo-authored-by: Bot <bot@example.invalid>", "--author", "Ann <ann@example.invalid>")
+
+    def setUp(self):
+        folder = tempfile.mkdtemp(dir=os.path.dirname(self.first))
+        self.repo, self.out = os.path.join(folder, "app"), os.path.join(folder, "out")
+        shutil.copytree(self.first, self.repo)
+
+    def git(self, *args):
+        return subprocess.run(["git", *args], cwd=self.repo, check=True, stdout=subprocess.PIPE).stdout.decode().strip()
+
+    def put(self, path, content):
+        full = os.path.join(self.repo, path)
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        with open(full, "wb") as handle:
+            handle.write(content if isinstance(content, bytes) else content.encode())
+
+    def save(self, message, *args):
+        self.git("add", "-A")
+        self.git("commit", "-qm", message, *args)
+
+    def call(self, *argv):
+        """-> (exit code, everything printed)"""
+        out, before = io.StringIO(), os.getcwd()
+        os.chdir(self.repo)
+        try:
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+                code = tool.main(list(argv))
+        finally:
+            os.chdir(before)
+        return code, out.getvalue()
+
+    def plan(self, *parts, **more):
+        path = os.path.join(self.out, "plan.json")
+        with open(path) as handle:
+            plan = json.load(handle)
+        plan.update(parts=[{"title": f"Part {n}", "why": f"Reason {n}.", "files": files} for n, files in enumerate(parts, 1)], **more)
+        with open(path, "w") as handle:
+            json.dump(plan, handle)
+
+    def start(self, target="main...feature"):
+        code, text = self.call("start", target, "--out", self.out)
+        self.assertEqual(code, 0, text)
+        return text
+
+    def show(self, part, path):
+        return subprocess.run(["git", "show", f"feature-part-{part}:{path}"], cwd=self.repo, check=True, stdout=subprocess.PIPE).stdout.decode()
+
+    GOOD = ([{"path": "app.txt", "hunks": [2]}, "new ünï.txt", "old name.txt"], ["lib/", "run.sh", {"path": "app.txt", "hunks": [1, 4]}, {"path": "notes.md", "hunks": [2]}], ["logo.bin", "gone.txt", {"path": "app.txt", "hunks": [3]}, {"path": "notes.md", "hunks": ["1-1", 3]}])
+
+    def test_the_pieces_are_listed(self):
+        text = self.start()
+        for line in ("app.txt  +4 -3  changed, 4 hunks", "gone.txt  +0 -1  deleted, whole only", "logo.bin  +- --  new, whole only", "new ünï.txt  +5 -0  new, whole only, moved from old name.txt", "notes.md  +9 -0  new, 3 hunks", "run.sh  +0 -0  changed, whole only"):
+            self.assertIn(line, text)
+        with open(os.path.join(self.out, "pieces.diff")) as handle:
+            pieces = handle.read()
+        self.assertIn("=== app.txt hunk 2: line 21", pieces)
+        self.assertIn("+extra a\n+extra b\n=== app.txt hunk 3", pieces)
+
+    def test_parts_add_up_to_the_original_and_touch_nothing_else(self):
+        self.put("app.txt", "my unsaved work\n")
+        self.git("add", "app.txt")
+        self.put("notes.txt", "mine")
+        before = [self.git("status", "--porcelain"), self.git("rev-parse", "HEAD", "main", "feature"), self.git("diff", "--cached")]
+        self.assertIn("uncommitted changes are not part of this", self.start())
+        self.plan(*self.GOOD)
+        code, text = self.call("make", self.out)
+        self.assertEqual(code, 0, text)
+        self.assertEqual(self.git("rev-parse", "feature-part-3^{tree}"), self.git("rev-parse", "feature^{tree}"))
+        self.assertEqual(self.git("rev-parse", "feature-part-1^", "feature-part-2^", "feature-part-3^"), self.git("rev-parse", "main", "feature-part-1", "feature-part-2"))
+        self.assertEqual(self.show(1, "app.txt"), "".join([*NUMBERS[:20], "extra a\n", "extra b\n", *NUMBERS[20:]]))
+        self.assertEqual(self.show(2, "app.txt"), "".join([*NUMBERS[:1], "new 2\n", *NUMBERS[2:20], "extra a\n", "extra b\n", *NUMBERS[20:39], "line 40, and no newline"]))
+        self.assertEqual(self.show(2, "lib/a.txt"), "a\r\n")
+        self.assertEqual(self.show(2, "notes.md"), "  two\n  two\n\n")
+        self.assertEqual(self.git("ls-tree", "--name-only", "-z", "feature-part-1").split("\0")[:-1], ["app.txt", "gone.txt", "new ünï.txt", "run.sh"])
+        self.assertTrue(self.git("ls-tree", "feature-part-2", "run.sh").startswith("100755"))
+        self.assertEqual(before, [self.git("status", "--porcelain"), self.git("rev-parse", "HEAD", "main", "feature"), self.git("diff", "--cached")])
+        self.assertEqual(self.call("check", self.out)[0], 0)
+
+    def test_everyone_who_wrote_it_is_still_named(self):
+        self.start()
+        self.plan(*self.GOOD)
+        self.call("make", self.out)
+        self.assertEqual(self.git("log", "-1", "--format=%an %cn", "feature-part-2"), "Ann Me")
+        self.assertNotIn("Tool", self.git("log", "-1", "--format=%B", "feature-part-2"))
+        message = self.git("log", "-1", "--format=%B", "feature-part-2")
+        self.assertEqual(message, "Part 2\n\nReason 2.\n\nPart 2 of 3, split from feature.\n\nCo-authored-by: Bot <bot@example.invalid>")
+        with open(os.path.join(self.out, "part-2.md")) as handle:
+            self.assertRegex(handle.read(), r"Reason 2\.\n\nPart 2 of 3, split from feature\. It builds on part 1[^]*?\n\n1\. Part 1\n2\. \*\*Part 2\*\*\n3\. Part 3\n".replace("[^]", r"[\s\S]"))
+
+    def test_trailers_and_lines_can_be_chosen_in_the_plan(self):
+        self.start()
+        one, two, three = self.GOOD
+        self.plan(one, two, three, by_line=["app.txt"], trailers=["Co-Authored-By: Tool <tool@example.invalid>", "Co-Authored-By: Bot <bot@example.invalid>"])
+        self.assertIn("app.txt  +4 -3  changed, 5 hunks", self.start())
+        self.plan([{"path": "app.txt", "hunks": 3}, *one[1:]], [*two[:2], {"path": "app.txt", "hunks": [1, 5]}, two[3]], [*three[:2], {"path": "app.txt", "hunks": ["2", 4]}, three[3]])
+        code, text = self.call("make", self.out, "--dry-run")
+        self.assertEqual(code, 0, text)
+        self.assertIn("feature-part-1: Part 1\n  3 files changed, 6 insertions(+), 5 deletions(-)", text)
+        self.assertEqual(self.git("branch", "--format=%(refname:short)"), "feature\nmain")
+        self.assertEqual(self.call("make", self.out)[0], 0)
+        self.assertEqual(self.show(1, "app.txt"), "".join([*NUMBERS[:20], "extra b\n", *NUMBERS[20:]]))
+        self.assertEqual(self.git("log", "-1", "--format=%(trailers)", "feature-part-1").splitlines(), ["Co-Authored-By: Bot <bot@example.invalid>", "Co-Authored-By: Tool <tool@example.invalid>"])
+
+    def test_a_plan_that_loses_or_repeats_a_piece_is_refused(self):
+        self.start()
+        one, two, three = self.GOOD
+        for parts, words in (
+            (([*one, "missing.txt"], two, three), "'missing.txt' is not a changed file"),
+            ((one, two[1:], three), "lib/a.txt: not in any part"),
+            ((one, two, ["logo.bin", "gone.txt"]), "app.txt hunks 3: not in any part"),
+            ((one, two, ["logo.bin", "gone.txt"]), "notes.md hunks 1, 3: not in any part"),
+            ((one, two, [*three, {"path": "app.txt", "hunks": "all"}]), "app.txt has hunks 1 to 4, not all"),
+            ((one, two, [*three, {"path": "app.txt", "hunks": [2]}]), "app.txt hunk 2 is already in part 1"),
+            ((one, two, [*three, "run.sh"]), "run.sh is already in part 2"),
+            ((one, two, [*three, {"path": "app.txt", "hunks": [5]}]), "app.txt has hunks 1 to 4, not [5]"),
+            ((one, two, [*three, {"path": "logo.bin", "hunks": [1]}]), "logo.bin can only be taken whole"),
+            ((one, two, three, []), "part 4: is empty"),
+            (([*one, *two, *three],), "at least two parts"),
+        ):
+            with self.subTest(words=words):
+                self.plan(*parts)
+                code, text = self.call("make", self.out)
+                self.assertEqual(code, 1)
+                self.assertIn(words, text)
+        self.assertEqual(self.git("branch", "--format=%(refname:short)"), "feature\nmain")
+
+    def test_a_new_plan_replaces_only_branches_it_made_itself(self):
+        self.start()
+        self.plan(*self.GOOD)
+        self.call("make", self.out)
+        one, two, three = self.GOOD
+        self.plan(one, [*two, *three])
+        self.assertEqual(self.call("make", self.out)[0], 0)
+        self.assertEqual(self.git("branch", "--format=%(refname:short)"), "feature\nfeature-part-1\nfeature-part-2\nmain")
+        self.git("checkout", "-q", "feature-part-1")
+        self.assertIn("feature-part-1 is checked out", self.call("make", self.out)[1])
+        self.put("mine.txt", "x")
+        self.save("a fix after review")
+        self.git("checkout", "-q", "feature")
+        mine = self.git("rev-parse", "feature-part-1", "feature-part-2")
+        code, text = self.call("make", self.out)
+        self.assertEqual((code, mine), (1, self.git("rev-parse", "feature-part-1", "feature-part-2")))
+        self.assertIn("feature-part-1 already exists and holds commits this did not make", text)
+        code, text = self.call("check", self.out)
+        self.assertEqual(code, 1)
+        self.assertIn("feature-part-2: does not stand on the part before it", text)
+
+    def test_every_part_is_tried_in_a_checkout_of_its_own(self):
+        self.start()
+        self.plan(*self.GOOD)
+        self.call("make", self.out)
+        script = "import os, sys; sys.exit(os.path.exists('lib/a.txt') and os.path.exists('gone.txt'))"
+        code, text = self.call("check", self.out, "--run", f'"{sys.executable}" -c "{script}"')
+        self.assertEqual(code, 1)
+        self.assertRegex(text, r"equals the original exactly\npasses  before the change.*\npasses  feature-part-1.*\nFAILS \(1\)  feature-part-2.*\npasses  feature-part-3")
+        # A part's own command replaces the common one, and nothing an earlier part left behind can help it.
+        plan = os.path.join(self.out, "plan.json")
+        with open(plan) as handle:
+            text = json.load(handle)
+        self.put(".git/info/exclude", "left.txt\n")
+        for part in text["parts"][1:]:
+            part["run"] = f'"{sys.executable}" -c "import os, sys; sys.exit(os.path.exists(\'left.txt\') or open(\'left.txt\', \'w\').close())"'
+        with open(plan, "w") as handle:
+            json.dump(text, handle)
+        code, text = self.call("check", self.out)
+        self.assertEqual(code, 0, text)
+        self.assertRegex(text, r"not tried  before the change\nnot tried  feature-part-1\npasses  feature-part-2.*\npasses  feature-part-3")
+        self.assertEqual(len(self.git("worktree", "list").splitlines()), 1)
+        self.assertEqual(self.git("status", "--porcelain"), "")
+
+    def test_other_peoples_changes_are_not_split_too(self):
+        self.git("checkout", "-q", "main")
+        self.put("theirs.txt", "x")
+        self.save("someone else's")
+        self.git("update-ref", "refs/remotes/origin/main", "main")
+        self.git("checkout", "-q", "feature")
+        self.git("merge", "-q", "--no-edit", "main")
+        self.assertNotIn("theirs.txt", self.start())
+        self.git("branch", "-f", "main", "main~1")
+        code, text = self.call("start", "main...feature", "--out", self.out)
+        self.assertEqual(code, 1)
+        self.assertIn("Use origin/main...feature", text)
+        self.assertNotIn("theirs.txt", self.start("origin/main...feature"))
+        self.git("update-ref", "refs/remotes/origin/main", "main~0")
+        self.git("branch", "-f", "main", "feature~1")
+        self.start("main...feature")
+
+    def test_start_again_keeps_the_plan_and_says_when_the_branch_moved(self):
+        self.start()
+        self.plan(*self.GOOD, name="smaller")
+        self.put("app.txt", "all new\n")
+        self.save("changed my mind")
+        self.assertIn("feature has changed since this plan", self.call("make", self.out)[1])
+        self.assertIn("hunk numbers may have moved", self.start())
+        with open(os.path.join(self.out, "plan.json")) as handle:
+            plan = json.load(handle)
+        self.assertEqual((plan["name"], len(plan["parts"]), plan["head"]), ("smaller", 3, self.git("rev-parse", "feature")))
+
+    def test_bad_input_is_a_plain_error(self):
+        for argv, words in ((("start", "nope"), "give a PR URL"), (("start", "main...nope"), "no commit called 'nope'"), (("start", "main...main"), "no change to split"), (("make", self.repo), "run start first")):
+            code, text = self.call(*argv)
+            self.assertEqual(code, 1)
+            self.assertIn(words, text)
+        self.assertIn("has other files in it", self.call("start", "main...feature", "--out", self.repo)[1])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,6 +1,6 @@
 # pr-slices
 
-A coding-agent plugin for reviewing pull requests that are too large to read line by line. It can also [get an app running locally](#get-an-app-running-locally), so there is something to look at. Your agent looks at the change from several angles and puts them on one offline page: scope, architecture map with diffs, a sentence per file, findings, tests, screenshots, and a version you can listen to. You make the decision.
+A coding-agent plugin for reviewing pull requests that are too large to read line by line. It can also [split one into small ones](#split-a-pull-request), and [get an app running locally](#get-an-app-running-locally), so there is something to look at. Your agent looks at the change from several angles and puts them on one offline page: scope, architecture map with diffs, a sentence per file, findings, tests, screenshots, and a version you can listen to. You make the decision.
 
 [![Walkthrough of a review page: the verdict, a finding opened at its line, the map, screens at each size, and switching looks and layouts](docs/demo.gif)](https://shrijeeth.github.io/pr-slices/)
 
@@ -10,7 +10,7 @@ It follows the workflow in [How to review AI-generated code (6-Step Guide)](http
 
 ## Install
 
-Every agent gets the same skill. Only the install command differs.
+Every agent gets the same skills. Only the install command differs.
 
 | Agent | Install | Start a review with |
 |---|---|---|
@@ -27,7 +27,7 @@ Full reviews have been run in Claude Code and Copilot CLI. In Codex, Antigravity
 
 Google replaced Gemini CLI with Antigravity CLI in June 2026, so prefer Antigravity if you are choosing between them.
 
-For Copilot in VS Code, cloud agents, or any other agent that reads [Agent Skills](https://agentskills.io), run this in your project. It copies the skill to `.agents/skills/`, which you can commit for your team:
+For Copilot in VS Code, cloud agents, or any other agent that reads [Agent Skills](https://agentskills.io), run this in your project. It copies the skills to `.agents/skills/`, which you can commit for your team:
 
 ```bash
 npx skills add Shrijeeth/pr-slices
@@ -39,9 +39,20 @@ You need git, Python 3.8+, and the [GitHub CLI](https://cli.github.com) signed i
 
 Give it a pull request (`https://github.com/owner/repo/pull/123`) or a range (`main...my-branch`), using the command for your agent in the table above. Or ask in your own words: "this PR is huge, help me review it", "what does this branch change, and is it tested?". In Codex, always name the skill: since version 0.176 its CLI does not show the model what each skill is for. Then keep asking questions about anything on the page. After the author pushes, ask for another review, and it covers what changed.
 
+## Split a pull request
+
+When a review says "split this first", the `split-pr` skill does it. In Claude Code it is `/pr-slices:split-pr <PR url>`; elsewhere, ask for it: "split this PR", "my branch is too big to review". Your agent proposes the parts, and you approve them before anything is made.
+
+- **Not a line of new code.** Every part is made of pieces of your change, down to single hunks, and the last part has to equal your original exactly. A plan that loses or repeats a piece is refused.
+- **Each part has to work alone.** Your build and tests run on every one, in a separate checkout.
+- **Your work stays as it is.** Your branch, open files and staged changes are not touched, and nothing is pushed unless you ask.
+- **Ready to merge in order.** When you do ask, it opens one pull request per part and joins them into a [GitHub stack](https://docs.github.com/en/pull-requests/get-started/about-stacked-prs), so GitHub moves the rest up as each one is merged.
+
+Some changes are better left whole, and then it says so.
+
 ## Get an app running locally
 
-The second skill, `local-setup`, sets up any app on your machine and proves it works. In Claude Code it is `/pr-slices:local-setup`; elsewhere, ask for it: "get this running locally", "start all our microservices".
+The `local-setup` skill sets up any app on your machine and proves it works. In Claude Code it is `/pr-slices:local-setup`; elsewhere, ask for it: "get this running locally", "start all our microservices".
 
 - **It uses your project's own setup first,** and only adds what is missing, in a `local/` folder.
 - **Microservices** run in Docker behind one nginx address, with their databases and queues. The service you are editing can run in your editor instead, by changing one setting.
@@ -64,7 +75,7 @@ Everything switches live, and the page remembers it. Your place and your ticks s
 
 | In the video | Here |
 |---|---|
-| Does it need to be this big? Split or simplify first | The Overview slice: a size triage by area, with lockfiles, generated files and identical copies set aside, then a decision: fits, split (with the proposed PRs) or simplify |
+| Does it need to be this big? Split or simplify first | The Overview slice: a size triage by area, with lockfiles, generated files and identical copies set aside, then a decision: fits, split (with the proposed PRs, which `split-pr` can make) or simplify |
 | 1. One-shot AI review comments | Existing review threads and checks are pulled in. The agent runs its own review and opens the code behind each finding |
 | 2. Interactive review: a sentence per file, then questions | The Files slice, then questions in chat, answered with `path:line` |
 | 3. Review the tests, `TESTING.md` | The Tests slice: command, what it proves, what it covers, and the changed files nothing covers |
