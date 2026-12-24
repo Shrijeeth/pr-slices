@@ -19,7 +19,8 @@ services:
     ports: ["127.0.0.1:${MONGO_PORT:-37017}:27017"]
     volumes: ["mongo:/data/db"]
     healthcheck: # Also starts the replica set the first time. From your machine, connect with ?directConnection=true
-      test: mongosh --quiet --eval "try { rs.status() } catch { rs.initiate({ _id:'rs0', members:[{ _id:0, host:'mongo:27017' }] }) }; quit(db.hello().isWritablePrimary ? 0 : 1)"
+      test: >-
+        mongosh --quiet --eval "try { rs.status() } catch { rs.initiate({ _id:'rs0', members:[{ _id:0, host:'mongo:27017' }] }) }; quit(db.hello().isWritablePrimary ? 0 : 1)"
       interval: 3s
       timeout: 10s
       retries: 30
