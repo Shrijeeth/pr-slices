@@ -454,7 +454,7 @@ function shot(s) {
     el("img", {src: s.image, alt: s.name + " screenshot"}));
   return el("figure", {}, el("h3", {}, s.name),
     el("figcaption", {}, s.issues.length ? el("ul", {}, s.issues.map(i => el("li", {}, rich(i)))) : none("No issues seen.")),
-    el("h4", {}, "Whole page. Click to enlarge."), zoom,
+    el("h4", {}, "Screenshot. Click to enlarge."), zoom,
     s.video && el("h4", {}, "Recording"),
     s.video && el("video", {src: s.video, controls: true, muted: true, playsInline: true, preload: "metadata", "aria-label": s.name + " recording"}));
 }
