@@ -1,4 +1,5 @@
 # Route the way production does: copy its paths or host names, body limit and timeouts.
+# After a change here, from the folder above: docker compose up --wait --force-recreate proxy
 map $http_upgrade $connection_upgrade { default upgrade; '' close; }
 
 # These lines stand outside `server`, so that every block below has them. A block or location that sets

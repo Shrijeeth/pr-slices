@@ -22,6 +22,14 @@ browser ──> nginx, http://localhost:8080 ──> web, in Docker
 - **If something insists on HTTPS** (some sign-in providers do), use `mkcert`. It adds a trusted certificate authority to this machine, so ask first, and never copy its `rootCA-key.pem` anywhere.
 - **Services call each other by service name,** `http://orders:3000`, never through published ports. If production sends internal calls through the gateway, use `http://proxy`.
 
+nginx reads its routes only when its container starts, and a plain `up` does not restart it for a changed template. After editing one:
+
+```bash
+docker compose -f local/compose.yaml up --wait --force-recreate proxy
+```
+
+If a service is running in your editor at the time, put its `PROXY_TO_` setting in front again.
+
 ## Running one service in an editor or debugger
 
 This is what people do all day, so make it one command:

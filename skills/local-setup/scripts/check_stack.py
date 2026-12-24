@@ -28,13 +28,18 @@ PAIRS = re.compile(r"\s*[a-z][\w .-]*=", re.IGNORECASE)
 OPTIONS = re.compile(r"\s*--?[a-z]", re.IGNORECASE)  # As on a command line: -Xmx1g -Ddb.host=...
 GO_ADDRESS = re.compile(r"[^()]*@tcp6?\(([^()]*)\)(?:/[^()@]*)?", re.IGNORECASE)
 HOST_NAMES = {"server", "data source", "host", "hostname", "hostaddr", "addr", "address", "network address", "endpoint", "accountendpoint", "bootstrap.servers"}
-# DB_HOST, db.host, DBHOST. The words left out only end like one.
-HOST_KEY = re.compile(r"(?:^|[_.:-])(?!(?:G|V|LOCAL)HOSTS?$|(?:OB|WEB|APP|HTTP)SERVERS?$|MACADDR)[a-z0-9]*(?:HOST(?:S|NAMES?|ADDR)?|SERVERS?|ENDPOINTS?|BROKERS?|ADDR(?:S|ESS|ESSES)?)$", re.IGNORECASE)
-NOT_A_HOST_KEY = re.compile(r"(?:MODULE|CLASS|PACKAGE|FILE|PATH)$", re.IGNORECASE)
+# DB_HOST, db.host, DBHOST.
+HOST_KEY = re.compile(r"(?:^|[_.:-])[a-z0-9]*(?:HOST(?:S|NAMES?|ADDR)?|SERVERS?|ENDPOINTS?|BROKERS?|ADDR(?:S|ESS|ESSES)?)$", re.IGNORECASE)
+# These only end like one: WEB_SERVER=puma, --character-set-server=utf8mb4.
+LIKE_A_HOST_KEY = re.compile(r"(?:(?:^|[_.:-])(?:(?:G|V|LOCAL)HOSTS?|(?:OB|HTTP|(?:WEB|APP)[_.-]?)SERVERS?)|MAC[_.-]?ADDR(?:ESS)?|(?:CHARACTER[_-]SET|COLLATION)[_-]SERVER)$", re.IGNORECASE)
+SWITCHES = {"true", "false", "yes", "no", "on", "off", "none", "null"}
+# Values of these can look like a host name and are not: com.acme.Main, shop.app.
+NOT_A_HOST_KEY = re.compile(r"(?:MODULE|CLASS|PACKAGE|FILE|PATH|FLASK_APP|CELERY_APP)$", re.IGNORECASE)
+PYTHON_MODULE = re.compile(r"\b(python[\d.]*\s+-m|(?:celery|flask)\s+(?:-A|--app))[\s=]+[\w.:]+")
 HOST = re.compile(r"(?:[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?\.)*[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?\.?", re.IGNORECASE)
 # A host name in the middle of any text. Two-letter endings are countries, unless they are usually files.
-ANY_HOST = re.compile(r"(?<![\w.-])(?:\d{1,3}(?:\.\d{1,3}){3}|(?:[a-z0-9_-]+\.)+(?:com|net|org|io|dev|app|cloud|internal|local|corp|lan|info|biz|tech|xyz|online|store|site|systems|network|"
-                      r"(?!py|js|ts|sh|md|rs|so|pl|cc|ps|mk|ml|db|gz)[a-z]{2}))(?![\w-]|\.\w|:[a-z_])", re.IGNORECASE)
+ANY_HOST = re.compile(r"(?<![\w.-])(?!config\.ru\b)(?:\d{1,3}(?:\.\d{1,3}){3}|(?:[a-z0-9_-]+\.)+(?:com|net|org|io|dev|app|cloud|internal|local|corp|lan|info|biz|tech|xyz|online|store|site|systems|network|"
+                      r"(?!py|js|ts|sh|md|rs|so|pl|cc|ps|mk|ml|db|gz|xz|go|rb|ex|hs|jl|kt|cs|fs|vb|tf)[a-z]{2}))(?![\w-]|\.\w|:[a-z_])", re.IGNORECASE)
 
 
 def read_hosts(text):
@@ -45,7 +50,7 @@ def read_hosts(text):
     for part in filter(None, (part.strip() for part in after.split(","))):
         match = re.fullmatch(r"(?:\[([0-9a-f:.]+)\]|([^:\[\]]*))(?::\d*)?", part, re.IGNORECASE)
         host = (match.group(1) or match.group(2)) if match else part
-        host = re.sub(r"^\*\.", "", host)
+        host = re.sub(r"^\*?\.(?=.)", "", host)
         if host in NEAR or HOST.fullmatch(host) or (":" in host and is_ip(host)):
             found.add(host.lower())
         elif host:
@@ -68,8 +73,7 @@ def read_addresses(value):
         rest = value[scheme.end():schemes[n + 1].start() if n + 1 < len(schemes) else len(value)]
         address = re.split(r"[/?#;\s\"'\\]", rest, maxsplit=1)[0]
         if "@" in rest[len(address):]:
-            certain = False  # Part of a password, or of the path: it could be either.
-            continue
+            return found, False  # Part of a password, or of the path: it could be either, and so could the rest.
         if not address and len(schemes) == 1 and "?" in rest:  # postgresql:///name?host=...
             hosts, sure = read_pairs(rest.split("?", 1)[1], "&")
         else:
@@ -88,6 +92,8 @@ def read_pairs(value, separator, host_names=frozenset(HOST_NAMES)):
     pairs = [pair.partition("=") for pair in value.split(separator)]
     hosts = [text.strip() for name, _, text in pairs if name.strip().lower() in host_names]
     if separator == "&":
+        if hosts and re.search(r"(?:pass|pwd|secret|token|key)[^&=]*=.*&host", value, re.IGNORECASE):
+            return set(), False  # An & in a password is easily left as it is.
         hosts = [unquote(host) for host in hosts]
     if len(hosts) > 1 or (hosts and re.search(r"[\"'{]", value)) or any(re.search(r"[\s=]", host) for host in hosts):
         return set(), False  # One of them may be the inside of a password.
@@ -112,7 +118,8 @@ def targets(key, value):
         return read_hosts(go.group(1))
     if value.lower().startswith("jdbc:") or "://" in value or "@tcp" in value:
         return set(), False
-    if HOST_KEY.search(re.sub(r"(?<=[a-z])(?=[A-Z])", "_", key)) and not value.isdigit() and not value.startswith("/"):
+    key = re.sub(r"(?<=[a-z])(?=[A-Z])", "_", key)
+    if HOST_KEY.search(key) and not LIKE_A_HOST_KEY.search(key) and value.lower() not in SWITCHES and not value.isdigit() and not value.startswith("/"):
         value = re.sub(r",\s+", ",", value.strip())
         return (set(), False) if re.search(r"[\s;=]", value) else read_hosts(value)
     return set(), True
@@ -126,7 +133,7 @@ def is_outside(host, names):
 def outside(key, value, names, show=True):
     """What to say about a setting that leaves this setup, or may do so."""
     if show and OPTIONS.match(value):
-        return outside_words(value.split(), names)
+        return outside_words(value, names)
     found, certain = targets(key, value)
     hosts = [f", at {host}" if show else "" for host in sorted(found) if is_outside(host, names)]
     notes = [f"points outside this setup{host}. Make sure it is not production" for host in dict.fromkeys(hosts)]
@@ -137,10 +144,10 @@ def outside(key, value, names, show=True):
     return notes
 
 
-def outside_words(words, names):
+def outside_words(text, names):
     """The same for a command line, word by word."""
     notes, option = [], ""
-    for word in words:
+    for word in PYTHON_MODULE.sub(r"\1", text).split():
         # --db-host=..., --db-host ..., -Dspring.datasource.url=..., DATABASE_URL=..., or the word itself.
         word = word.strip("\"'")
         text = re.sub(r"^(?:-D|-+)", "", word)
@@ -214,15 +221,15 @@ def check(config, busy=in_use):
                 notes.append(f"{name}: starts before {other} is ready, use service_healthy or service_completed_successfully")
             elif how.get("condition") == "service_healthy" and not (services.get(other) or {}).get("healthcheck"):
                 notes.append(f"{name}: waits for {other} to be healthy, and only its image could say so: no healthcheck here")
-        for key, value in (service.get("environment") or {}).items():
-            if value is None or value == "":
-                notes.append(f"{name}: {key} is empty")
-                continue
-            notes += [f"{name}: {key} {note}" for note in outside(key, str(value), names)]
+        # Front ends often get their addresses when they are built.
+        for kind, settings in (("", service.get("environment")), ("build argument ", (service.get("build") or {}).get("args"))):
+            for key, value in (settings or {}).items():
+                empty = value is None or value == ""
+                notes += [f"{name}: {kind}{key} {note}" for note in (["is empty"] if empty else outside(key, str(value), names))]
         for part in ("entrypoint", "command"):
             words = service.get(part) or []
             text = words if isinstance(words, str) else " ".join(map(str, words))
-            notes += [f"{name}: its {part} {note}" for note in outside_words(text.split(), names)]
+            notes += [f"{name}: its {part} {note}" for note in outside_words(text, names)]
     return problems, notes
 
 

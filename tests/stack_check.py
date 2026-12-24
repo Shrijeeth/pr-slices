@@ -107,7 +107,8 @@ class Stack(unittest.TestCase):
                 start = text.index("#server {")
                 named = re.sub(r"^#", "", text[start:], flags=re.MULTILINE).replace("PROXY_TO_WEB_URL", "PROXY_TO_ORDERS_URL")
                 handle.write(text[:start].replace("#rewrite ", "rewrite ") + named)
-            compose(work, "up", "--wait", "--wait-timeout", "120", "--force-recreate", "proxy", "orders")
+            compose(work, "up", "--wait", "--wait-timeout", "120")
+            compose(work, "up", "--wait", "--wait-timeout", "120", "--force-recreate", "proxy")  # As the guide says.
             self.assertEqual([json.loads(ask(path)[1])["path"] for path in ("/api/orders/7?x=1", "/api/orders")], ["/7?x=1", "/"])
             self.assertEqual(json.loads(ask("/a", host="shop.localhost:8080")[1])["host"], "shop.localhost:8080")
             self.assertIn("<h1>Shop</h1>", ask("/")[1])

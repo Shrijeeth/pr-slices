@@ -92,6 +92,7 @@ class CheckStack(unittest.TestCase):
             ("SMTP_SERVER", "mailer:x@tcp(hunter2)/@smtp.acme.com"),
             ("PG", "host=db.prod.acme.com password=,hunter2; user=x"),
             ("REDIS_URL", "redis://:hun,hunter2'x://@db"),
+            ("DATABASE_URL", "jdbc:postgresql://db/x?user=a&password=&host=hunter2"), ("DATABASE_URL", "postgresql://db/x?host=y&password=@tcp(=[a://hunter2"),
             ("DATABASE_URL", "jdbc:postgresql://db/x?password=a@tcp(hunter2)"), ("PG", "password=a://hunter2 host=db.prod.acme.com host=x"),
         ):
             with self.subTest(key=key, value=value):
@@ -107,7 +108,8 @@ class CheckStack(unittest.TestCase):
             ("HOST", "0.0.0.0"), ("HOST", "::1"), ("HOST", "::"), ("BIND_ADDR", "[::]:8080"), ("LISTEN_ADDR", ":8080"), ("ASPNETCORE_URLS", "http://+:8080;http://*:8081"),
             ("SELF", "http://api.localhost:8080"), ("ORIGIN", "https://shop.example.com"), ("ORIGIN", "https://example.com"), ("KAFKA_BROKERS", "kafka:9092,localhost:19092"),
             ("DJANGO_SETTINGS_MODULE", "shop.settings.dev"), ("ENTRY", "main.py"), ("LOG_FILE", "/var/log/app.log"), ("VERSION", "1.31.11"),
-            ("RABBITMQ_DEFAULT_VHOST", "shop"), ("VHOST", "shop"), ("WEBSERVER", "gunicorn"), ("DBHOST", "db"), ("CALLBACK", "http://api.localhost/x?server=blue"),
+            ("RABBITMQ_DEFAULT_VHOST", "shop"), ("VHOST", "shop"), ("WEBSERVER", "gunicorn"), ("WEB_SERVER", "puma"), ("APP_SERVER", "gunicorn"), ("VITE_HOST", "true"), ("MAC_ADDRESS", "02:42:ac:11:00:02"),
+            ("ALLOWED_HOSTS", ".localhost,127.0.0.1"), ("FLASK_APP", "shop.app"), ("DBHOST", "db"), ("CALLBACK", "http://api.localhost/x?server=blue"),
             ("DATABASE_URL", "postgresql://app:x@db/app?host=%2Fvar%2Frun%2Fpostgresql"), ("DATABASE_URL", "postgresql:///app?host=%2Fvar%2Frun%2Fpostgresql"),
             ("JAVA_OPTS", "-Xmx1g -Ddb.host=db -Duser.timezone=Asia/Kolkata -agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5005"),
             ("NODE_OPTIONS", "--max-old-space-size=4096 --require ./trace.js"), ("PRIVATE_KEY", "-----BEGIN PRIVATE KEY-----\nMIIEvQ==\n-----END PRIVATE KEY-----"),
@@ -119,7 +121,7 @@ class CheckStack(unittest.TestCase):
     def test_hosts_in_a_command_are_found_wherever_they_stand(self):
         shown, hinted = "points outside this setup. Make sure", "seems to contain a host name outside this setup"
         for command, words in (
-            (["psql", "-h", "db.prod.acme.com"], hinted), ("mysql -hdb.prod.acme.com", hinted), (["serve", "--db-host=db.prod.acme.com"], shown),
+            (["psql", "-h", "db.prod.acme.com"], hinted), ("mysql -hdb.prod.acme.com", hinted), ("curl shop.acme.ru", hinted), ("python -m shop.dev db.prod.acme.com", hinted), (["serve", "--db-host=db.prod.acme.com"], shown),
             (["serve", "--db-host", "prod-db"], shown),
             (["java", "-Dspring.datasource.url=jdbc:postgresql://db.prod.acme.com/x", "-jar", "a.jar"], shown),
             (["sh", "-c", "DATABASE_URL=postgresql://root:hunter2@db.prod.acme.com/x npm run migrate"], shown),
@@ -135,9 +137,17 @@ class CheckStack(unittest.TestCase):
         self.assertTrue(notes)
         self.assertNotIn("hunter2", " ".join(notes))
         for command in ("python setup.py", "gunicorn shop.app:api --bind 0.0.0.0:8000", "node server.js", "java -jar app.jar", "psql -h db", "npm run build:dev",
-                        "wait-for http://db:80", "mongod --replSet rs0 --bind_ip_all", "serve --host --port 80", "serve --db-host db --reload"):
+                        "wait-for http://db:80", "mongod --replSet rs0 --bind_ip_all", "serve --host --port 80", "serve --db-host db --reload",
+                        "go run ./cmd/main.go", "ruby app.rb", "rackup -o 0.0.0.0 config.ru", "elixir script.ex", "vite --host true", "celery -A shop.app worker",
+                        "flask --app shop.app run", "python -m shop.dev", "mysqld --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci"):
             with self.subTest(command=command):
                 self.assertEqual(run(stack(api={"image": "a:1", "command": command}, db={"image": "d:1"})), ([], []))
+
+    def test_build_arguments_are_read_like_settings(self):
+        args = {"VITE_API_URL": "https://root:hunter2@api.prod.acme.com", "API": "http://db:80", "MODE": "", "NODE_VERSION": "24"}
+        problems, notes = run(stack(web={"build": {"context": ".", "args": args}}, db={"image": "d:1"}))
+        self.assertEqual((problems, notes), ([], ["web: build argument VITE_API_URL points outside this setup, at api.prod.acme.com. Make sure it is not production",
+                                                  "web: build argument MODE is empty"]))
 
     def test_a_setting_that_holds_options_is_read_like_a_command(self):
         for value in ("-Xmx1g -Ddb.host=prod-db -Ddb.password=hunter2", "--db-host prod-db", "-Ddb.url=jdbc:postgresql://root:ab@hunter2 ef@prod-db/x"):

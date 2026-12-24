@@ -58,7 +58,7 @@ docker compose -f local/compose.yaml --profile "*" config --format json | python
 
 Name the file here and in step 6. Without `-f`, Compose reads the one in the current folder, so you would check and start another setup, or none. If you are using the project's own Compose file, run both steps the way the project starts it.
 
-Fix every problem. Go through each note, above all any setting that points outside this setup.
+Fix every problem. Go through each note, above all any setting that points outside this setup. It reads only the Compose file: look yourself for addresses in Dockerfiles (`ARG`, `ENV`) and in files a front end reads when it is built, such as `.env.production`.
 
 **6. Start and prove it.** `docker compose -f local/compose.yaml up --build --wait` returns only when everything is healthy. If it fails, read that service's logs and fix the cause; do not remove its health check. Then check each of these yourself, and report any that do not apply:
 
