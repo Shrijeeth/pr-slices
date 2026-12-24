@@ -40,3 +40,24 @@ jobs:
         run: |
           npx playwright install ffmpeg
           npm run test:browser
+
+  stack:
+    # On Linux, because reaching a service outside Docker works differently there than on a Mac.
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Local setup templates in Docker
+        run: npm run test:stack
+
+      - name: Every backing service becomes healthy
+        run: docker compose -f skills/local-setup/assets/backing.yaml up --wait --wait-timeout 240
+
+      - name: TEMPORARY, does Docker's DNS know the host here
+        run: docker run --rm --network backing-local_default --add-host host.docker.internal:host-gateway busybox:1.37 sh -c 'nslookup host.docker.internal 127.0.0.11; grep host.docker /etc/hosts; true'
+
+      - name: What did not start
+        if: failure()
+        run: docker compose -f skills/local-setup/assets/backing.yaml logs --tail 30

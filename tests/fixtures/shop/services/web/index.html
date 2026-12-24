@@ -1,0 +1,2 @@
+<!doctype html><title>Shop</title><h1>Shop</h1><ul id="items"></ul>
+<script>fetch("/api/orders").then((r) => r.json()).then(({ items }) => { for (const item of items) document.querySelector("#items").append(Object.assign(document.createElement("li"), { textContent: item })); });</script>

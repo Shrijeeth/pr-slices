@@ -9,7 +9,7 @@
     {
       "name": "pr-slices",
       "source": "./",
-      "description": "Review pull requests too large to read line by line, from several angles, on one offline page.",
+      "description": "Review pull requests too large to read line by line, from several angles, on one offline page. Also gets any app running locally, from a monolith to microservices, so its screens can be checked.",
       "category": "engineering"
     }
   ]

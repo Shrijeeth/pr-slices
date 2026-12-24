@@ -1,0 +1,3 @@
+interface:
+  display_name: "Set up locally"
+  short_description: "Run any app here, with its services in Docker behind one address"

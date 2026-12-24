@@ -463,7 +463,7 @@ const screens = () => review.screens.length ? [el("div.prose", {}, el("h2", {}, 
   : [
     el("div.prose", {}, el("h2", {}, "Nobody looked at the screen"), el("p", {}, rich(review.no_screens))),
     el("div.prose", {}, el("h2", {}, "What this check needs"), el("p", {}, "A running copy of the app. Give your agent one of these and ask it to check the screens:"), el("ul.dots", {},
-      el("li", {}, "A local setup, and your permission to start the app on this machine."),
+      el("li", {}, "A local setup, and your permission to start the app on this machine. If there is none, ask your agent to set the app up locally."),
       el("li", {}, "A staging or preview link that runs this pull request's code. If it runs the main branch, it shows the old screens."))),
     el("div", {}, el("h2", {}, "Files that can change what a user sees"), el("ul.rows", {}, visual.map(p => el("li", {}, fileLink(p))))),
   ];
