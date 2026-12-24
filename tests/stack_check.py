@@ -18,7 +18,7 @@ PORT = 18099
 
 
 def compose(folder, *args, fail=False, **env):
-    done = subprocess.run(["docker", "compose", *args], cwd=folder, env={**os.environ, "PORT": str(PORT), "POSTGRES_PORT": "15499", **env},
+    done = subprocess.run(["docker", "compose", *args], cwd=folder, env={**os.environ, "LOCAL_PROXY_PORT": str(PORT), "LOCAL_POSTGRES_PORT": "15499", **env},
                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False)
     if done.returncode and not fail:
         logs = subprocess.run(["docker", "compose", "logs", "--tail", "40"], cwd=folder, stdout=subprocess.PIPE, text=True, check=False).stdout
@@ -57,6 +57,9 @@ class Stack(unittest.TestCase):
             text = handle.read()
         with open(file, "w") as handle:
             handle.write(text.replace("CHANGE-ME-local", "pr-slices-stack-test"))
+        # An ordinary app's own settings. None of them may change the template.
+        with open(os.path.join(folder, ".env"), "w") as handle:
+            handle.write("PORT=3000\nWEB_URL=http://localhost:8080\nORDERS_URL=http://orders.invalid\nPOSTGRES_PORT=5432\nPROXY_URL=x\n")
         self.addCleanup(compose, folder, "down", "--volumes", "--rmi", "local", fail=True)
 
         with self.subTest("the checker is happy with the template"):
@@ -84,7 +87,7 @@ class Stack(unittest.TestCase):
             threading.Thread(target=server.serve_forever, daemon=True).start()
             self.addCleanup(server.server_close)
             self.addCleanup(server.shutdown)
-            compose(folder, "up", "--wait", "--wait-timeout", "120", "--scale", "orders=0", ORDERS_URL=f"http://host.docker.internal:{server.server_port}")
+            compose(folder, "up", "--wait", "--wait-timeout", "120", "--scale", "orders=0", PROXY_TO_ORDERS_URL=f"http://host.docker.internal:{server.server_port}")
             self.assertNotIn("orders", compose(folder, "ps", "--services").split())
             self.assertEqual(ask("/api/orders/7"), (200, "from the editor /api/orders/7"))
             self.assertEqual(ask("/")[0], 200)

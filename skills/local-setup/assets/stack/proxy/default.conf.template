@@ -21,12 +21,12 @@ server {
   location = /-/proxy { access_log off; return 200 "ok\n"; }
 
   location ~ ^/api/orders(/|$) {
-    set $target ${ORDERS_URL};
+    set $target ${PROXY_TO_ORDERS_URL};
     # The service receives the full path, /api/orders/7. If production removes the prefix, turn this on.
     # Keep it below `set`, which `break` would otherwise skip.
     #rewrite ^/api/orders/?(.*)$ /$1 break;
     proxy_pass $target;
   }
 
-  location / { set $target ${WEB_URL}; proxy_pass $target; }
+  location / { set $target ${PROXY_TO_WEB_URL}; proxy_pass $target; }
 }

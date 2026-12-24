@@ -1,18 +1,20 @@
 # The whole system on one machine. Start it: docker compose up --build --wait
 # `web`, `orders` and `postgres` are examples: replace them with this system's own services.
 # Copy the backing services you need from backing.yaml.
+# Settings of this file start with LOCAL_ or PROXY_TO_. Compose also reads the app's .env, and a plain
+# PORT or WEB_URL meant for the app would change the ports and routes here.
 name: CHANGE-ME-local # Unique on this machine, so no other project's containers or data are touched.
 
 services:
   proxy: # The only address people open. It stands in for production's gateway or ingress.
     image: nginx:1.30
-    ports: ["127.0.0.1:${PORT:-8080}:80"]
+    ports: ["127.0.0.1:${LOCAL_PROXY_PORT:-8080}:80"]
     environment:
       NGINX_ENVSUBST_FILTER: _URL$$
       # To run one service in your editor or debugger, send its route to your machine and stop its copy here:
-      #   ORDERS_URL=http://host.docker.internal:3001 docker compose up --wait --scale orders=0
-      WEB_URL: ${WEB_URL:-http://web:3000}
-      ORDERS_URL: ${ORDERS_URL:-http://orders:3000}
+      #   PROXY_TO_ORDERS_URL=http://host.docker.internal:3001 docker compose up --wait --scale orders=0
+      PROXY_TO_WEB_URL: ${PROXY_TO_WEB_URL:-http://web:3000}
+      PROXY_TO_ORDERS_URL: ${PROXY_TO_ORDERS_URL:-http://orders:3000}
     volumes:
       - ./proxy/default.conf.template:/etc/nginx/templates/default.conf.template:ro
       - ./proxy/host-address.envsh:/docker-entrypoint.d/11-host-address.envsh:ro
@@ -49,7 +51,7 @@ services:
 
   postgres:
     image: postgres:18 # Match production's major version.
-    ports: ["127.0.0.1:${POSTGRES_PORT:-15432}:5432"] # For a service run in your editor, and database tools.
+    ports: ["127.0.0.1:${LOCAL_POSTGRES_PORT:-15432}:5432"] # For a service run in your editor, and database tools.
     environment: { POSTGRES_USER: app, POSTGRES_PASSWORD: local-only, POSTGRES_DB: orders }
     volumes: ["postgres:/var/lib/postgresql"] # Up to version 17 this is /var/lib/postgresql/data.
     # -h matters: during first start a temporary server answers on the socket only, and is not ready.

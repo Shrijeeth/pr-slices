@@ -55,6 +55,7 @@ class CheckStack(unittest.TestCase):
             ("MONGO_URL", "mongodb://u:hunter2@db:27017,m2.acme.com:27017/x?replicaSet=r", "m2.acme.com"),
             ("ORIGINS", '["http://localhost:3000", "https://shop.acme.com"]', "shop.acme.com"),
             ("CACHE", "redis://[2001:db8::1]:6379", "2001:db8::1"),
+            ("API_URL", "https://api.prodexample.com", "api.prodexample.com"), ("API_URL", "https://127.acme.com", "127.acme.com"),
             ("DB", "postgresql:///x?host=db.prod.acme.com&password=hunter2", "db.prod.acme.com"),
             ("DSN", "root:hunter2@tcp(db.prod.acme.com:3306)/x", "db.prod.acme.com"),
             ("SMTP_SERVER", "mailer:hunter2@smtp.acme.com:587", "smtp.acme.com"),
@@ -85,6 +86,7 @@ class CheckStack(unittest.TestCase):
             ("SQL", "Server=sql.acme.com;Password=;Server=hunter2"), ("SQL", "Password=a://hunter2;Server=sql.acme.com;Host=x"),
             ("DATABASE_URL", "postgresql://root:;host=hunter2/@db.prod.acme.com/x"), ("DSN", "root:x@tcp(hunter2)@tcp(db.prod.acme.com)/x"),
             ("DATABASE_URL", "jdbc:postgresql://db/x?password=,a://hunter2"), ("SMTP_SERVER", "mailer:x@tcp(hunter2)@smtp.acme.com"),
+            ("SMTP_SERVER", "mailer:x@tcp(hunter2)/@smtp.acme.com"),
             ("PG", "host=db.prod.acme.com password=,hunter2; user=x"),
             ("REDIS_URL", "redis://:hun,hunter2'x://@db"),
             ("DATABASE_URL", "jdbc:postgresql://db/x?password=a@tcp(hunter2)"), ("PG", "password=a://hunter2 host=db.prod.acme.com host=x"),
@@ -100,12 +102,42 @@ class CheckStack(unittest.TestCase):
             ("DATABASE_URL", "postgresql://app:local-only@db:5432/app?sslmode=disable"), ("DATABASE_URL", "sqlite:///data/app.db"),
             ("PG", "host=/var/run/postgresql user=app"), ("PG", "host=db port=5432 password=local-only"), ("SQL", "Server=db,1433;Password=x"),
             ("HOST", "0.0.0.0"), ("HOST", "::1"), ("HOST", "::"), ("BIND_ADDR", "[::]:8080"), ("LISTEN_ADDR", ":8080"), ("ASPNETCORE_URLS", "http://+:8080;http://*:8081"),
-            ("SELF", "http://api.localhost:8080"), ("ORIGIN", "https://shop.example.com"), ("KAFKA_BROKERS", "kafka:9092,localhost:19092"),
+            ("SELF", "http://api.localhost:8080"), ("ORIGIN", "https://shop.example.com"), ("ORIGIN", "https://example.com"), ("KAFKA_BROKERS", "kafka:9092,localhost:19092"),
             ("DJANGO_SETTINGS_MODULE", "shop.settings.dev"), ("ENTRY", "main.py"), ("LOG_FILE", "/var/log/app.log"), ("VERSION", "1.31.11"),
             ("API_KEY", "sk-hunter2"), ("TZ", "Asia/Kolkata"), ("MAIN_CLASS", "com.acme.Main"), ("DEBUG", True), ("WORKERS", 4),
         ):
             with self.subTest(key=key, value=value):
                 self.assertEqual(self.notes(key, value), [])
+
+    def test_hosts_in_a_command_are_found_wherever_they_stand(self):
+        shown, hinted = "points outside this setup, at db.prod.acme.com", "seems to contain a host name outside this setup"
+        for command, words in (
+            (["psql", "-h", "db.prod.acme.com"], hinted), ("mysql -hdb.prod.acme.com", hinted), (["serve", "--db-host=db.prod.acme.com"], shown),
+            (["java", "-Dspring.datasource.url=jdbc:postgresql://db.prod.acme.com/x", "-jar", "a.jar"], shown),
+            (["sh", "-c", "DATABASE_URL=postgresql://root:hunter2@db.prod.acme.com/x npm run migrate"], shown),
+        ):
+            for part in ("command", "entrypoint"):
+                with self.subTest(command=command, part=part):
+                    _, notes = run(stack(api={"image": "a:1", part: command}))
+                    self.assertEqual(len(notes), 1, notes)
+                    self.assertIn(f"api: its {part} {words}", notes[0])
+                    self.assertNotIn("hunter2", notes[0])
+        for command in ("python setup.py", "gunicorn shop.app:api --bind 0.0.0.0:8000", "node server.js", "java -jar app.jar", "psql -h db", "npm run build:dev",
+                        "wait-for http://db:80", "mongod --replSet rs0 --bind_ip_all"):
+            with self.subTest(command=command):
+                self.assertEqual(run(stack(api={"image": "a:1", "command": command}, db={"image": "d:1"})), ([], []))
+
+    def test_names_shared_with_other_projects(self):
+        def named(name="shop-local", **parts):
+            return run({"name": name, "services": {}, **parts})
+        self.assertIn("local, which is only the name of its folder", named("local")[0][0])
+        own = {"name": "shop-local_pg"}
+        self.assertEqual(named(volumes={"pg": own}, networks={"default": {"name": "shop-local_default"}}), ([], []))
+        self.assertIn("volume pgdata has a fixed name", named(volumes={"pg": own, "x": {"name": "pgdata"}})[0][0])
+        self.assertIn("network edge has a fixed name", named(networks={"x": {"name": "edge"}})[1][0])
+        problems, notes = named(volumes={"x": {"name": "pgdata", "external": True}}, networks={"y": {"name": "edge", "external": True}})
+        self.assertEqual((problems, len(notes)), ([], 2))
+        self.assertIn("volume pgdata belongs to something outside this setup", notes[0])
 
     def test_empty_settings_and_commands_are_read_too(self):
         self.assertEqual(self.notes("TOKEN", ""), ["api: TOKEN is empty"])

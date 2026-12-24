@@ -15,20 +15,22 @@ import sys
 LOOPBACK = {"127.0.0.1", "::1"}
 ANY = "0.0.0.0"
 NEAR = LOOPBACK | {"localhost", "0.0.0.0", "::", "host.docker.internal", "*", "+", ".", "(local)", "(localdb)"}
-NEAR_ENDINGS = (".localhost", ".example", ".invalid", ".test", "example.com", "example.org", "example.net")
+NEAR_ENDINGS = (".localhost", ".example", ".invalid", ".test", ".example.com", ".example.org", ".example.net")
+# Compose names a project after its folder when the file does not. These are folders many projects have.
+FOLDER_NAMES = {"local", "docker", "compose", "dev", "deploy", "app", "devcontainer"}
 
 SCHEME = re.compile(r"(?:^|(?<=[\s,;\"'\[:]))[a-z][a-z0-9+.-]*://", re.IGNORECASE)
 # How a value can be written: addresses, alone or in a list; name=value pairs; or Go's user:password@tcp(host).
 ADDRESSES = re.compile(r"[\s\"'\[]*(?:jdbc:)?[a-z][a-z0-9+.-]*://", re.IGNORECASE)
 PAIRS = re.compile(r"\s*[a-z][\w .-]*=", re.IGNORECASE)
-GO_ADDRESS = re.compile(r"[^()]*@tcp6?\(([^()]*)\)(?:/[^()]*)?", re.IGNORECASE)
+GO_ADDRESS = re.compile(r"[^()]*@tcp6?\(([^()]*)\)(?:/[^()@]*)?", re.IGNORECASE)
 HOST_NAMES = {"server", "data source", "host", "hostname", "hostaddr", "addr", "address", "network address", "endpoint", "accountendpoint", "bootstrap.servers"}
 HOST_KEY = re.compile(r"(?:^|[_.:-])(?:PG)?(?:HOST(?:S|NAMES?|ADDR)?|SERVERS?|ENDPOINTS?|BROKERS?|ADDR(?:S|ESS|ESSES)?)$", re.IGNORECASE)
 NOT_A_HOST_KEY = re.compile(r"(?:MODULE|CLASS|PACKAGE|FILE|PATH)$", re.IGNORECASE)
 HOST = re.compile(r"(?:[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?\.)*[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?\.?", re.IGNORECASE)
 # A host name in the middle of any text. Two-letter endings are countries, unless they are usually files.
-ANY_HOST = re.compile(r"(?<![\w.-])(?:\d{1,3}(?:\.\d{1,3}){3}|(?:[a-z0-9_-]+\.)+(?:com|net|org|io|dev|app|cloud|internal|local|corp|lan|info|biz|tech|"
-                      r"(?!py|js|ts|sh|md|rs|so|pl|cc|ps|mk|ml|db|gz)[a-z]{2}))(?![\w-]|\.\w)", re.IGNORECASE)
+ANY_HOST = re.compile(r"(?<![\w.-])(?:\d{1,3}(?:\.\d{1,3}){3}|(?:[a-z0-9_-]+\.)+(?:com|net|org|io|dev|app|cloud|internal|local|corp|lan|info|biz|tech|xyz|online|store|site|systems|network|"
+                      r"(?!py|js|ts|sh|md|rs|so|pl|cc|ps|mk|ml|db|gz)[a-z]{2}))(?![\w-]|\.\w|:[a-z_])", re.IGNORECASE)
 
 
 def read_hosts(text):
@@ -109,7 +111,7 @@ def targets(key, value):
 
 def is_outside(host, names):
     host = host.lower().rstrip(".")
-    return host not in names and host not in NEAR and not host.startswith("127.") and not host.endswith(NEAR_ENDINGS)
+    return host not in names and host not in NEAR and not (host.startswith("127.") and is_ip(host)) and not f".{host}".endswith(NEAR_ENDINGS)
 
 
 def outside(key, value, names):
@@ -139,6 +141,15 @@ def check(config, busy=in_use):
             names |= set((network or {}).get("aliases") or [])
     if re.search(r"change-?me", config.get("name") or "", re.IGNORECASE):
         problems.append("the project still has its placeholder name: choose one no other project uses")
+    elif config.get("name") in FOLDER_NAMES:
+        problems.append(f"the project is called {config['name']}, which is only the name of its folder: set name: to one no other project uses")
+    for kind, lines in (("volume", problems), ("network", notes)):
+        for item in (config.get(f"{kind}s") or {}).values():
+            label = (item or {}).get("name") or ""
+            if (item or {}).get("external"):
+                notes.append(f"{kind} {label} belongs to something outside this setup. Make sure sharing it is meant")
+            elif label and not label.startswith(config.get("name") or ""):
+                lines.append(f"{kind} {label} has a fixed name, so another project using it shares it: leave out its name:")
     published = {}
     for name, service in services.items():
         image = service.get("image") or ""
@@ -181,9 +192,10 @@ def check(config, busy=in_use):
         for part in ("entrypoint", "command"):
             words = service.get(part) or []
             for word in (words if isinstance(words, str) else " ".join(map(str, words))).split():
-                word = re.sub(r"^--?[\w-]+=", "", word).strip("\"'")
-                if ADDRESSES.match(word):
-                    notes += [f"{name}: its {part} {note}" for note in outside("", word, names)]
+                # --db-host=..., -Dspring.datasource.url=..., DATABASE_URL=..., or the word itself.
+                option = re.fullmatch(r"([\w.-]+)=(.*)", word.strip("\"'").lstrip("-"))
+                key, value = option.groups() if option else ("", word.strip("\"'").lstrip("-"))
+                notes += [f"{name}: its {part} {note}" for note in outside(key, value.strip("\"'"), names)]
     return problems, notes
 
 
