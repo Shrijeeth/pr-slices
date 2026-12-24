@@ -99,7 +99,7 @@ code,.mono{font-family:var(--mono);font-size:.88em;overflow-wrap:anywhere}
 #list b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} #list .num{font-size:12px;color:var(--rail-soft)}
 #list .done b{color:var(--rail-soft)} #list [aria-current=true]{background:var(--rail-on);color:var(--rail-on-ink)} #list [aria-current=true] :is(b,.num){color:inherit;font-weight:600}
 main{padding:36px 40px 90px;max-width:1080px;min-width:0} main:focus,#peek:focus{outline:0}
-.stack>*+*{margin-top:36px} .prose{max-width:68ch} .prose p+p{margin-top:.8em}
+.stack>*+*{margin-top:36px} .prose{max-width:68ch} .prose p+p,.prose p+.dots{margin-top:.8em}
 #next{display:none}
 
 body:not([data-view=workbench]) #app{grid-template-columns:minmax(0,1fr)} body:not([data-view=workbench]) #app.open{grid-template-columns:minmax(0,1fr) minmax(0,46%)}
