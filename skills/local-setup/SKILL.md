@@ -50,15 +50,17 @@ Choose the smallest thing that works:
 
 If the project has a task runner (Make, `package.json`, `just`, mise), add `setup`, `dev` and `reset` there, so people do not learn a new command.
 
-**5. Check it before starting it.** For Docker Compose:
+**5. Check it before starting it.** For Docker Compose, from the root of the repository:
 
 ```bash
-docker compose --profile "*" config --format json | python3 <skill-dir>/scripts/check_stack.py
+docker compose -f local/compose.yaml --profile "*" config --format json | python3 <skill-dir>/scripts/check_stack.py
 ```
+
+Name the file here and in step 6. Without `-f`, Compose reads the one in the current folder, so you would check and start another setup, or none. If you are using the project's own Compose file, run both steps the way the project starts it.
 
 Fix every problem. Go through each note, above all any setting that points outside this setup.
 
-**6. Start and prove it.** `docker compose up --build --wait` returns only when everything is healthy. If it fails, read that service's logs and fix the cause; do not remove its health check. Then check each of these yourself, and report any that do not apply:
+**6. Start and prove it.** `docker compose -f local/compose.yaml up --build --wait` returns only when everything is healthy. If it fails, read that service's logs and fix the cause; do not remove its health check. Then check each of these yourself, and report any that do not apply:
 
 - [ ] The main page or endpoint answers through the front door.
 - [ ] Signing in works, and so does one action that saves something. You read it back.
@@ -84,4 +86,5 @@ If the app has screens, open them. With the `review-pr` skill installed, its `VE
 | Exit code 137 | Out of memory. Run fewer services, or raise Docker's limit. |
 | Module not found, after a bind mount | The mount hid the image's `node_modules`. Give that folder its own volume. |
 | Edits do not reload | File events do not cross the mount. Use Compose Watch, run it outside Docker, or turn on polling. |
+| Every request reaches the service as `/` | Its `PROXY_TO_` address has a path. Leave only `http://name:port`. |
 | 502 from the proxy | The service is stopped, or listens on another port. Ask it directly from inside the network. |

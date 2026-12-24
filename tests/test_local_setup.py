@@ -35,6 +35,8 @@ class CheckStack(unittest.TestCase):
             "privileged": {"privileged": True},
             "network_mode host": {"network_mode": "host"},
             "docker.sock": {"volumes": [{"type": "bind", "source": "/var/run/docker.sock"}]},
+            "mounts /var/run, which holds docker.sock": {"volumes": [{"type": "bind", "source": "/var/run"}, {"type": "bind", "source": "/var/run/postgresql"}]},
+            "mounts /, which holds docker.sock": {"volumes": [{"type": "bind", "source": "/"}]},
         }
         first = {"image": "a:1", "ports": [{"host_ip": "127.0.0.1", "published": "7000"}]}
         for words, service in cases.items():
@@ -69,7 +71,8 @@ class CheckStack(unittest.TestCase):
             ("ELASTICSEARCH_HOSTS", "es1.acme.com, es2.acme.com:9200", "es1.acme.com", "es2.acme.com"),
             ("DB_ADDRESS", "10.1.2.3:5432", "10.1.2.3"),
             ("Redis__Host", "cache", "cache"),
-            ("dbHost", "cache", "cache"),
+            ("dbHost", "cache", "cache"), ("DBHOST", "prod-db", "prod-db"), ("REDISHOST", "prod-redis:6379", "prod-redis"), ("SMTPSERVER", "prod-mail", "prod-mail"),
+            ("DATABASE_URL", "postgresql://app:hunter2@db/app?sslmode=require&host=prod-db", "prod-db"),
         ):
             with self.subTest(key=key, value=value):
                 self.assertEqual(self.notes(key, value), [f"api: {key} points outside this setup, at {host}. Make sure it is not production" for host in hosts])
@@ -104,6 +107,10 @@ class CheckStack(unittest.TestCase):
             ("HOST", "0.0.0.0"), ("HOST", "::1"), ("HOST", "::"), ("BIND_ADDR", "[::]:8080"), ("LISTEN_ADDR", ":8080"), ("ASPNETCORE_URLS", "http://+:8080;http://*:8081"),
             ("SELF", "http://api.localhost:8080"), ("ORIGIN", "https://shop.example.com"), ("ORIGIN", "https://example.com"), ("KAFKA_BROKERS", "kafka:9092,localhost:19092"),
             ("DJANGO_SETTINGS_MODULE", "shop.settings.dev"), ("ENTRY", "main.py"), ("LOG_FILE", "/var/log/app.log"), ("VERSION", "1.31.11"),
+            ("RABBITMQ_DEFAULT_VHOST", "shop"), ("VHOST", "shop"), ("WEBSERVER", "gunicorn"), ("DBHOST", "db"), ("CALLBACK", "http://api.localhost/x?server=blue"),
+            ("DATABASE_URL", "postgresql://app:x@db/app?host=%2Fvar%2Frun%2Fpostgresql"), ("DATABASE_URL", "postgresql:///app?host=%2Fvar%2Frun%2Fpostgresql"),
+            ("JAVA_OPTS", "-Xmx1g -Ddb.host=db -Duser.timezone=Asia/Kolkata -agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5005"),
+            ("NODE_OPTIONS", "--max-old-space-size=4096 --require ./trace.js"), ("PRIVATE_KEY", "-----BEGIN PRIVATE KEY-----\nMIIEvQ==\n-----END PRIVATE KEY-----"),
             ("API_KEY", "sk-hunter2"), ("TZ", "Asia/Kolkata"), ("MAIN_CLASS", "com.acme.Main"), ("DEBUG", True), ("WORKERS", 4),
         ):
             with self.subTest(key=key, value=value):
@@ -113,6 +120,7 @@ class CheckStack(unittest.TestCase):
         shown, hinted = "points outside this setup. Make sure", "seems to contain a host name outside this setup"
         for command, words in (
             (["psql", "-h", "db.prod.acme.com"], hinted), ("mysql -hdb.prod.acme.com", hinted), (["serve", "--db-host=db.prod.acme.com"], shown),
+            (["serve", "--db-host", "prod-db"], shown),
             (["java", "-Dspring.datasource.url=jdbc:postgresql://db.prod.acme.com/x", "-jar", "a.jar"], shown),
             (["sh", "-c", "DATABASE_URL=postgresql://root:hunter2@db.prod.acme.com/x npm run migrate"], shown),
         ):
@@ -127,9 +135,17 @@ class CheckStack(unittest.TestCase):
         self.assertTrue(notes)
         self.assertNotIn("hunter2", " ".join(notes))
         for command in ("python setup.py", "gunicorn shop.app:api --bind 0.0.0.0:8000", "node server.js", "java -jar app.jar", "psql -h db", "npm run build:dev",
-                        "wait-for http://db:80", "mongod --replSet rs0 --bind_ip_all"):
+                        "wait-for http://db:80", "mongod --replSet rs0 --bind_ip_all", "serve --host --port 80", "serve --db-host db --reload"):
             with self.subTest(command=command):
                 self.assertEqual(run(stack(api={"image": "a:1", "command": command}, db={"image": "d:1"})), ([], []))
+
+    def test_a_setting_that_holds_options_is_read_like_a_command(self):
+        for value in ("-Xmx1g -Ddb.host=prod-db -Ddb.password=hunter2", "--db-host prod-db", "-Ddb.url=jdbc:postgresql://root:ab@hunter2 ef@prod-db/x"):
+            with self.subTest(value=value):
+                notes = self.notes("JAVA_OPTS", value)
+                self.assertTrue(notes)
+                self.assertNotIn("hunter2", " ".join(notes))
+                self.assertNotIn("prod-db", " ".join(notes))
 
     def test_names_shared_with_other_projects(self):
         def named(name="shop-local", **parts):

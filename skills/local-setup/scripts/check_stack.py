@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check a Docker Compose setup for what goes wrong on a developer's machine, before starting it.
 
-  docker compose --profile "*" config --format json | python3 check_stack.py
+  docker compose -f local/compose.yaml --profile "*" config --format json | python3 check_stack.py
 
 Problems (exit code 1) can expose, mix up or change something outside this setup. Notes are for you
 to judge. Settings can hold secrets, so it prints nothing of a value except a host it read for certain.
@@ -11,6 +11,7 @@ import json
 import re
 import socket
 import sys
+from urllib.parse import unquote
 
 LOOPBACK = {"127.0.0.1", "::1"}
 ANY = "0.0.0.0"
@@ -18,14 +19,17 @@ NEAR = LOOPBACK | {"localhost", "0.0.0.0", "::", "host.docker.internal", "*", "+
 NEAR_ENDINGS = (".localhost", ".example", ".invalid", ".test", ".example.com", ".example.org", ".example.net")
 # Compose names a project after its folder when the file does not. These are folders many projects have.
 FOLDER_NAMES = {"local", "docker", "compose", "dev", "deploy", "app", "devcontainer"}
+DOCKER_SOCKETS = ("/var/run/docker.sock", "/run/docker.sock")
 
 SCHEME = re.compile(r"(?:^|(?<=[\s,;\"'\[:]))[a-z][a-z0-9+.-]*://", re.IGNORECASE)
 # How a value can be written: addresses, alone or in a list; name=value pairs; or Go's user:password@tcp(host).
 ADDRESSES = re.compile(r"[\s\"'\[]*(?:jdbc:)?[a-z][a-z0-9+.-]*://", re.IGNORECASE)
 PAIRS = re.compile(r"\s*[a-z][\w .-]*=", re.IGNORECASE)
+OPTIONS = re.compile(r"\s*--?[a-z]", re.IGNORECASE)  # As on a command line: -Xmx1g -Ddb.host=...
 GO_ADDRESS = re.compile(r"[^()]*@tcp6?\(([^()]*)\)(?:/[^()@]*)?", re.IGNORECASE)
 HOST_NAMES = {"server", "data source", "host", "hostname", "hostaddr", "addr", "address", "network address", "endpoint", "accountendpoint", "bootstrap.servers"}
-HOST_KEY = re.compile(r"(?:^|[_.:-])(?:PG)?(?:HOST(?:S|NAMES?|ADDR)?|SERVERS?|ENDPOINTS?|BROKERS?|ADDR(?:S|ESS|ESSES)?)$", re.IGNORECASE)
+# DB_HOST, db.host, DBHOST. The words left out only end like one.
+HOST_KEY = re.compile(r"(?:^|[_.:-])(?!(?:G|V|LOCAL)HOSTS?$|(?:OB|WEB|APP|HTTP)SERVERS?$|MACADDR)[a-z0-9]*(?:HOST(?:S|NAMES?|ADDR)?|SERVERS?|ENDPOINTS?|BROKERS?|ADDR(?:S|ESS|ESSES)?)$", re.IGNORECASE)
 NOT_A_HOST_KEY = re.compile(r"(?:MODULE|CLASS|PACKAGE|FILE|PATH)$", re.IGNORECASE)
 HOST = re.compile(r"(?:[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?\.)*[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?\.?", re.IGNORECASE)
 # A host name in the middle of any text. Two-letter endings are countries, unless they are usually files.
@@ -70,16 +74,21 @@ def read_addresses(value):
             hosts, sure = read_pairs(rest.split("?", 1)[1], "&")
         else:
             hosts, sure = read_hosts(address)
+            if "?" in rest:  # postgresql://db/name?host=... goes to the second one.
+                more, known = read_pairs(rest.split("?", 1)[1], "&", {"host", "hostaddr"})
+                hosts, sure = hosts | more, sure and known
         found, certain = found | hosts, certain and sure
         if "?" in rest and n + 1 < len(schemes):
             return found, False  # What looks like the next address may be inside an option of this one.
     return found, certain
 
 
-def read_pairs(value, separator):
+def read_pairs(value, separator, host_names=frozenset(HOST_NAMES)):
     """The hosts in name=value pairs: `Server=...;Password=...`, or `host=... password=...`."""
     pairs = [pair.partition("=") for pair in value.split(separator)]
-    hosts = [text.strip() for name, _, text in pairs if name.strip().lower() in HOST_NAMES]
+    hosts = [text.strip() for name, _, text in pairs if name.strip().lower() in host_names]
+    if separator == "&":
+        hosts = [unquote(host) for host in hosts]
     if len(hosts) > 1 or (hosts and re.search(r"[\"'{]", value)) or any(re.search(r"[\s=]", host) for host in hosts):
         return set(), False  # One of them may be the inside of a password.
     if not hosts or hosts[0].startswith("/"):  # A socket on this machine.
@@ -116,6 +125,8 @@ def is_outside(host, names):
 
 def outside(key, value, names, show=True):
     """What to say about a setting that leaves this setup, or may do so."""
+    if show and OPTIONS.match(value):
+        return outside_words(value.split(), names)
     found, certain = targets(key, value)
     hosts = [f", at {host}" if show else "" for host in sorted(found) if is_outside(host, names)]
     notes = [f"points outside this setup{host}. Make sure it is not production" for host in dict.fromkeys(hosts)]
@@ -124,6 +135,21 @@ def outside(key, value, names, show=True):
     elif not NOT_A_HOST_KEY.search(key) and any(is_outside(host, names | found) for host in ANY_HOST.findall(value)):
         notes.append("seems to contain a host name outside this setup. Make sure it is not production")
     return notes
+
+
+def outside_words(words, names):
+    """The same for a command line, word by word."""
+    notes, option = [], ""
+    for word in words:
+        # --db-host=..., --db-host ..., -Dspring.datasource.url=..., DATABASE_URL=..., or the word itself.
+        word = word.strip("\"'")
+        text = re.sub(r"^(?:-D|-+)", "", word)
+        pair = re.fullmatch(r"([\w.-]+)=(.*)", text)
+        key, value = pair.groups() if pair else ("" if word.startswith("-") else option, text)
+        option = text if word.startswith("--") and not pair else ""
+        # Without the host: a password with a space in it is cut, and its middle can look like one.
+        notes += outside(key, value.strip("\"'"), names, show=False)
+    return list(dict.fromkeys(notes))
 
 
 def in_use(port):
@@ -163,8 +189,11 @@ def check(config, busy=in_use):
         if service.get("network_mode") == "host":
             problems.append(f"{name}: network_mode host skips the setup's own network")
         for volume in service.get("volumes") or []:
-            if str(volume.get("source", "")).endswith("docker.sock"):
+            source = str(volume.get("source", ""))
+            if source.endswith("docker.sock"):
                 problems.append(f"{name}: mounts docker.sock, which gives it control of every container")
+            elif source.startswith("/") and any(socket_file.startswith(source.rstrip("/") + "/") for socket_file in DOCKER_SOCKETS):
+                problems.append(f"{name}: mounts {source}, which holds docker.sock and so gives it control of every container")
         for port in service.get("ports") or []:
             number = str(port.get("published") or "")
             if port.get("host_ip") not in LOOPBACK:
@@ -192,14 +221,8 @@ def check(config, busy=in_use):
             notes += [f"{name}: {key} {note}" for note in outside(key, str(value), names)]
         for part in ("entrypoint", "command"):
             words = service.get(part) or []
-            found = []
-            for word in (words if isinstance(words, str) else " ".join(map(str, words))).split():
-                # --db-host=..., -Dspring.datasource.url=..., DATABASE_URL=..., or the word itself.
-                option = re.fullmatch(r"([\w.-]+)=(.*)", word.strip("\"'").lstrip("-"))
-                key, value = option.groups() if option else ("", word.strip("\"'").lstrip("-"))
-                # Without the host: a password with a space in it is cut, and its middle can look like one.
-                found += [f"{name}: its {part} {note}" for note in outside(key, value.strip("\"'"), names, show=False)]
-            notes += dict.fromkeys(found)
+            text = words if isinstance(words, str) else " ".join(map(str, words))
+            notes += [f"{name}: its {part} {note}" for note in outside_words(text.split(), names)]
     return problems, notes
 
 
@@ -207,7 +230,7 @@ def main():
     try:
         config = json.load(sys.stdin)
     except ValueError:
-        sys.exit('check_stack: expected JSON. Run: docker compose --profile "*" config --format json | python3 check_stack.py')
+        sys.exit('check_stack: expected JSON. Run: docker compose -f local/compose.yaml --profile "*" config --format json | python3 check_stack.py')
     problems, notes = check(config)
     for title, lines in (("problems", problems), ("notes", notes)):
         print(f"{title}: {len(lines) or 'none'}")

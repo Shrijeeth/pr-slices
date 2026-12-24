@@ -1,4 +1,5 @@
-# The whole system on one machine. Start it: docker compose up --build --wait
+# The whole system on one machine. Start it from this folder: docker compose up --build --wait
+# From anywhere else, name this file: docker compose -f local/compose.yaml up --build --wait
 # `web`, `orders` and `postgres` are examples: replace them with this system's own services.
 # Copy the backing services you need from backing.yaml.
 # Settings of this file start with LOCAL_ or PROXY_TO_. Compose also reads the app's .env, and a plain
@@ -13,6 +14,7 @@ services:
       NGINX_ENVSUBST_FILTER: _URL$$
       # To run one service in your editor or debugger, send its route to your machine and stop its copy here:
       #   PROXY_TO_ORDERS_URL=http://host.docker.internal:3001 docker compose up --wait --scale orders=0
+      # Only http://name:port. nginx would send a path written here in place of the one asked for.
       PROXY_TO_WEB_URL: ${PROXY_TO_WEB_URL:-http://web:3000}
       PROXY_TO_ORDERS_URL: ${PROXY_TO_ORDERS_URL:-http://orders:3000}
     volumes:

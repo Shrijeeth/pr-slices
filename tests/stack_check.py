@@ -18,11 +18,13 @@ SKILL = os.path.join(ROOT, "skills", "local-setup")
 PORT = 18099
 
 
-def compose(folder, *args, fail=False, **env):
-    done = subprocess.run(["docker", "compose", *args], cwd=folder, env={**os.environ, "LOCAL_PROXY_PORT": str(PORT), "LOCAL_POSTGRES_PORT": "15499", **env},
+def compose(work, *args, fail=False, **env):
+    """As the skill says to: from the root of the repository, naming the file."""
+    command = ["docker", "compose", "-f", "local/compose.yaml"]
+    done = subprocess.run([*command, *args], cwd=work, env={**os.environ, "LOCAL_PROXY_PORT": str(PORT), "LOCAL_POSTGRES_PORT": "15499", **env},
                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False)
     if done.returncode and not fail:
-        logs = subprocess.run(["docker", "compose", "logs", "--tail", "40"], cwd=folder, stdout=subprocess.PIPE, text=True, check=False).stdout
+        logs = subprocess.run([*command, "logs", "--tail", "40"], cwd=work, stdout=subprocess.PIPE, text=True, check=False).stdout
         raise AssertionError(f"docker compose {' '.join(args)}: exit {done.returncode}\n{done.stdout[-2000:]}\n{logs}")
     return done.stdout
 
@@ -58,16 +60,19 @@ class Stack(unittest.TestCase):
             text = handle.read()
         with open(file, "w") as handle:
             handle.write(text.replace("CHANGE-ME-local", "pr-slices-stack-test"))
+        # The project's older setup, in the place Compose looks first.
+        with open(os.path.join(work, "compose.yaml"), "w") as handle:
+            handle.write("name: pr-slices-not-this-one\nservices: {old: {image: 'none:latest'}}\n")
         # An ordinary app's own settings. None of them may change the template.
         with open(os.path.join(folder, ".env"), "w") as handle:
             handle.write("PORT=3000\nWEB_URL=http://localhost:8080\nORDERS_URL=http://orders.invalid\nPOSTGRES_PORT=5432\nPROXY_URL=x\n")
-        self.addCleanup(compose, folder, "down", "--volumes", "--rmi", "local", fail=True)
+        self.addCleanup(compose, work, "down", "--volumes", "--rmi", "local", fail=True)
 
         with self.subTest("the checker is happy with the template"):
-            config = compose(folder, "--profile", "*", "config", "--format", "json")
+            config = compose(work, "--profile", "*", "config", "--format", "json")
             done = subprocess.run([sys.executable, os.path.join(SKILL, "scripts", "check_stack.py")], input=config, stdout=subprocess.PIPE, text=True, check=False)
             self.assertEqual((done.returncode, done.stdout), (0, "problems: none\nnotes: none\n"))
-        compose(folder, "up", "--build", "--wait", "--wait-timeout", "240")
+        compose(work, "up", "--build", "--wait", "--wait-timeout", "240")
         with self.subTest("one address reaches every service, with the path and host unchanged"):
             self.assertIn("<h1>Shop</h1>", ask("/")[1])
             answer = json.loads(ask("/api/orders/7?x=a%2Fb")[1])
@@ -75,24 +80,23 @@ class Stack(unittest.TestCase):
             self.assertIn("404", str(ask("/api/ordersx")))
         with self.subTest("data survives a stop, and starting again changes nothing"):
             self.assertEqual(ask("/api/orders", "Pear")[0], 201)
-            compose(folder, "down")
-            compose(folder, "up", "--wait", "--wait-timeout", "120")
+            compose(work, "down")
+            compose(work, "up", "--wait", "--wait-timeout", "120")
             self.assertEqual(json.loads(ask("/api/orders")[1])["items"], ["Sample melon", "Pear"])
         with self.subTest("a stopped service does not take the others down, and is found again"):
-            compose(folder, "rm", "--stop", "--force", "orders")
+            compose(work, "rm", "--stop", "--force", "orders")
             self.assertEqual((ask("/")[0], ask("/api/orders")[0]), (200, 502))
-            compose(folder, "up", "--wait", "--wait-timeout", "120")
+            compose(work, "up", "--wait", "--wait-timeout", "120")
             self.assertEqual(ask("/api/orders")[0], 200)
         with self.subTest("one service can run outside Docker"):
             server = HTTPServer(("0.0.0.0", 0), OnThisMachine)
             threading.Thread(target=server.serve_forever, daemon=True).start()
             self.addCleanup(server.server_close)
             self.addCleanup(server.shutdown)
-            compose(folder, "up", "--wait", "--wait-timeout", "120", "--scale", "orders=0", PROXY_TO_ORDERS_URL=f"http://host.docker.internal:{server.server_port}")
-            self.assertNotIn("orders", compose(folder, "ps", "--services").split())
-            self.assertEqual(ask("/api/orders/7"), (200, "from the editor /api/orders/7"))
+            compose(work, "up", "--wait", "--wait-timeout", "120", "--scale", "orders=0", PROXY_TO_ORDERS_URL=f"http://host.docker.internal:{server.server_port}/")
+            self.assertNotIn("orders", compose(work, "ps", "--services").split())
+            self.assertEqual(ask("/api/orders/7?x=1"), (200, "from the editor /api/orders/7?x=1"))  # The slash above changes nothing.
             self.assertEqual(ask("/")[0], 200)
-
 
         with self.subTest("the parts that are commented out work when turned on: removing the prefix, and a host name"):
             route = os.path.join(folder, "proxy", "default.conf.template")
@@ -103,7 +107,7 @@ class Stack(unittest.TestCase):
                 start = text.index("#server {")
                 named = re.sub(r"^#", "", text[start:], flags=re.MULTILINE).replace("PROXY_TO_WEB_URL", "PROXY_TO_ORDERS_URL")
                 handle.write(text[:start].replace("#rewrite ", "rewrite ") + named)
-            compose(folder, "up", "--wait", "--wait-timeout", "120", "--force-recreate", "proxy", "orders")
+            compose(work, "up", "--wait", "--wait-timeout", "120", "--force-recreate", "proxy", "orders")
             self.assertEqual([json.loads(ask(path)[1])["path"] for path in ("/api/orders/7?x=1", "/api/orders")], ["/7?x=1", "/"])
             self.assertEqual(json.loads(ask("/a", host="shop.localhost:8080")[1])["host"], "shop.localhost:8080")
             self.assertIn("<h1>Shop</h1>", ask("/")[1])
