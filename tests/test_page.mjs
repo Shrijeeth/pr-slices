@@ -170,14 +170,15 @@ test("tooltips wear the current look, wait for the first hover, and work from th
   }
   await tab.keyboard.press("Escape");
   assert.ok(await tab.locator("#tip").isHidden());
-  // Chosen with the mouse, then a shortcut to another window and back. After Shift, Chrome itself says :focus-visible.
-  for (const key of ["Meta", "Meta+Alt+ArrowRight", "Control+ArrowRight", "Alt+ArrowRight", ...(process.env.PAGE_BROWSER ? ["Shift"] : [])]) {
+  // Chosen with the mouse, then a shortcut to another tab or window and back. A tooltip is right only if the browser itself
+  // says the keyboard was used: Chrome does after Shift, and WebKit on Linux moves the choice whatever is held with the arrow.
+  for (const key of ["Meta", "Meta+Alt+ArrowRight", "Control+ArrowRight", "Alt+ArrowRight", "Shift"]) {
     await tab.locator(".seg label").first().click();
     await tab.mouse.move(900, 600);
     await tab.waitForTimeout(250);
     await tab.keyboard.press(key);
-    await tab.evaluate(() => { const one = document.activeElement; one.blur(); one.focus(); });
-    assert.ok(await tab.locator("#tip").isHidden(), `${key}: a tooltip opens on coming back to the window`);
+    const byKeyboard = await tab.evaluate(() => { const one = document.querySelector(".seg input:checked"); one.blur(); one.focus(); return one.matches(":focus-visible"); });
+    assert.equal(await tab.locator("#tip").isVisible(), byKeyboard, `${key}: a tooltip opens on coming back to the window`);
   }
 });
 
