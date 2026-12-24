@@ -26,7 +26,7 @@ tmux kill-session -t review
 ## User interfaces
 
 1. Get a running copy of the app, and note the pages and states the change affects. Either:
-   - **Local:** start it the way its README says.
+   - **Local:** start it the way its README says. If it has no working setup, the `local-setup` skill can make one.
    - **Staging or preview link:** use one the user gave you. If you find one in the pull request, ask before opening it. Make sure it runs the head commit, because staging often runs the main branch and would show the old screens. If you cannot tell, say so in `not_checked`. Other people may share its data, so look and navigate only: do not submit, send or delete anything without asking.
 
    The recorder opens a fresh browser that is not signed in. If the pictures show a login page, they do not count: ask the user for a test account, sign in from the steps file, and read the password from an environment variable, never from the file.

@@ -40,3 +40,24 @@ jobs:
         run: |
           npx playwright install ffmpeg
           npm run test:browser
+
+  stack:
+    # On Linux, because reaching a service outside Docker works differently there than on a Mac.
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Local setup templates in Docker
+        run: npm run test:stack
+
+  backing-services:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Every backing service starts, and keeps its data after a stop
+        run: npm run test:backing

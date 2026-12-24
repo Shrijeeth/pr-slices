@@ -43,7 +43,7 @@ It prints a size triage and the output folder, which holds `pr.json` (files, che
 
 **5. Map the tests.** For each suite: the command, what it verifies in plain words, and which changed files it covers. Read the assertions: a test that mocks the thing it names covers nothing. Pick checks to suit the kind of app ([VERIFY.md](VERIFY.md)).
 
-**6. Look at the screen.** If the change can alter anything a user sees, do not skip this. It needs a running app, so ask the user which they have: a local setup you may start (rule 3), or a staging or preview link that runs this pull request's code. Then record it at phone, tablet and desktop size, and have separate critics inspect the result ([VERIFY.md](VERIFY.md#user-interfaces)). If there is no UI, or neither is available, give the reason in `no_screens`.
+**6. Look at the screen.** If the change can alter anything a user sees, do not skip this. It needs a running app, so ask the user which they have: a local setup you may start (rule 3), or a staging or preview link that runs this pull request's code. If they have neither, offer the `local-setup` skill. Then record it at phone, tablet and desktop size, and have separate critics inspect the result ([VERIFY.md](VERIFY.md#user-interfaces)). If there is no UI, or neither is available, give the reason in `no_screens`.
 
 **7. Build.** Write `review.json` in the output folder, following [REVIEW-FORMAT.md](REVIEW-FORMAT.md), then:
 

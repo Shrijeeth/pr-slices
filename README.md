@@ -1,6 +1,6 @@
 # pr-slices
 
-A coding-agent plugin for reviewing pull requests that are too large to read line by line. Your agent looks at the change from several angles and puts them on one offline page: scope, architecture map with diffs, a sentence per file, findings, tests, screenshots, and a version you can listen to. You make the decision.
+A coding-agent plugin for reviewing pull requests that are too large to read line by line. It can also [get an app running locally](#get-an-app-running-locally), so there is something to look at. Your agent looks at the change from several angles and puts them on one offline page: scope, architecture map with diffs, a sentence per file, findings, tests, screenshots, and a version you can listen to. You make the decision.
 
 [![Walkthrough of a review page: the verdict, a finding opened at its line, the map, screens at each size, and switching looks and layouts](docs/demo.gif)](https://shrijeeth.github.io/pr-slices/)
 
@@ -38,6 +38,18 @@ You need git, Python 3.8+, and the [GitHub CLI](https://cli.github.com) signed i
 ## Use
 
 Give it a pull request (`https://github.com/owner/repo/pull/123`) or a range (`main...my-branch`), using the command for your agent in the table above. Or ask in your own words: "this PR is huge, help me review it", "what does this branch change, and is it tested?". In Codex, always name the skill: since version 0.176 its CLI does not show the model what each skill is for. Then keep asking questions about anything on the page. After the author pushes, ask for another review, and it covers what changed.
+
+## Get an app running locally
+
+The second skill, `local-setup`, sets up any app on your machine and proves it works. In Claude Code it is `/pr-slices:local-setup`; elsewhere, ask for it: "get this running locally", "start all our microservices".
+
+- **It uses your project's own setup first,** and only adds what is missing, in a `local/` folder.
+- **Microservices** run in Docker behind one nginx address, with their databases and queues. The service you are editing can run in your editor instead, by changing one setting.
+- **A single service** gets no proxy: it runs on your machine, and only its database and queue run in Docker.
+- **Web, mobile, desktop, command-line and data projects** each have their own [notes](skills/local-setup/APPS.md), such as how an Android phone reaches your machine.
+- **It is careful with your machine.** It asks before installing anything, opens ports to your machine only, never connects to production, and leaves other projects' containers alone.
+
+You need Docker with Compose for the services. Microservices are tested on every change, in Docker on Linux: the [template stack](skills/local-setup/assets/stack/compose.yaml) must start, keep its data and hand one service over to your editor. The mobile, desktop and Windows advice comes from official documentation and has not been tested.
 
 ## The page is yours to arrange
 
@@ -86,6 +98,8 @@ build   ──> index.html, github-review.json     checked against the facts
 npm ci
 npm run check-frontmatter
 npm test
+npm run test:stack                                      # needs Docker
+npm run test:backing                                    # needs Docker, and about 3 GB of images
 npx playwright install ffmpeg && npm run test:browser   # needs Chrome
 claude plugin validate .
 ```

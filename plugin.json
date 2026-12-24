@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "pr-slices",
-  "version": "0.2.1",
-  "description": "Review pull requests too large to read line by line: check the scope, then slice the change by file, architecture, tests, findings, screens and audio, on one offline page.",
+  "version": "0.3.0",
+  "description": "Review pull requests too large to read line by line, from several angles, on one offline page. Also gets any app running locally, from a monolith to microservices, so its screens can be checked.",
   "author": {
     "name": "Shrijeeth S",
     "url": "https://github.com/Shrijeeth"
@@ -13,7 +13,10 @@
     "pull-request",
     "github",
     "ai-generated-code",
-    "visual-qa"
+    "visual-qa",
+    "local-development",
+    "docker-compose",
+    "microservices"
   ],
   "repository": "https://github.com/Shrijeeth/pr-slices"
 }

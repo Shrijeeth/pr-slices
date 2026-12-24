@@ -1,0 +1,84 @@
+# Backing services to copy into compose.yaml. Take only what the app uses, and match production's major version.
+# Each health check passes only when the service really answers. Try one: docker compose -f backing.yaml up --wait redis
+# Ports are for a service run outside Docker and for looking inside. Between containers, use the service name.
+name: backing-local
+
+services:
+  mysql:
+    image: mysql:8.4
+    ports: ["127.0.0.1:${LOCAL_MYSQL_PORT:-13306}:3306"]
+    environment: { MYSQL_DATABASE: app, MYSQL_USER: app, MYSQL_PASSWORD: local-only, MYSQL_ROOT_PASSWORD: local-only }
+    volumes: ["mysql:/var/lib/mysql"]
+    # 127.0.0.1, not localhost: the temporary server used during first start answers on the socket.
+    healthcheck: { test: mysqladmin ping -h 127.0.0.1 -uapp -plocal-only --silent, interval: 3s, timeout: 5s, retries: 40 }
+
+  mongo:
+    image: mongo:8.0
+    # Transactions and change streams need a replica set, even one of a single member.
+    command: --replSet rs0 --bind_ip_all
+    ports: ["127.0.0.1:${LOCAL_MONGO_PORT:-37017}:27017"]
+    volumes: ["mongo:/data/db"]
+    healthcheck: # Also starts the replica set the first time. From your machine, connect with ?directConnection=true
+      test: >-
+        mongosh --quiet --eval "try { rs.status() } catch { rs.initiate({ _id:'rs0', members:[{ _id:0, host:'mongo:27017' }] }) }; quit(db.hello().isWritablePrimary ? 0 : 1)"
+      interval: 3s
+      timeout: 10s
+      retries: 30
+
+  redis: # For Valkey, use valkey/valkey:9 and valkey-cli. The rest is the same.
+    image: redis:8
+    command: --appendonly yes # Keeps the data after a stop.
+    volumes: ["redis:/data"]
+    ports: ["127.0.0.1:${LOCAL_REDIS_PORT:-16379}:6379"]
+    healthcheck: { test: redis-cli ping | grep -q PONG, interval: 2s, timeout: 3s, retries: 20 }
+
+  rabbitmq:
+    image: rabbitmq:4.3-management # Queues and messages at http://localhost:25672, app / local-only
+    hostname: rabbitmq # Its data folder is named after this. Without it, every new container starts empty.
+    volumes: ["rabbitmq:/var/lib/rabbitmq"]
+    ports: ["127.0.0.1:${LOCAL_RABBITMQ_PORT:-15673}:5672", "127.0.0.1:${LOCAL_RABBITMQ_UI_PORT:-25672}:15672"]
+    environment: { RABBITMQ_DEFAULT_USER: app, RABBITMQ_DEFAULT_PASS: local-only }
+    healthcheck: { test: rabbitmq-diagnostics -q check_port_connectivity, interval: 5s, timeout: 15s, retries: 20 }
+
+  kafka:
+    image: apache/kafka:4.3.2
+    volumes: ["kafka:/var/lib/kafka/data"]
+    # Kafka tells clients which address to use next, so containers and your machine need one each:
+    # kafka:9092 between containers, localhost:19092 from your machine.
+    ports: ["127.0.0.1:${LOCAL_KAFKA_PORT:-19092}:19092"]
+    environment:
+      KAFKA_LOG_DIRS: /var/lib/kafka/data # Messages. They would go to /tmp otherwise, and be lost.
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENERS: INSIDE://:9092,CONTROLLER://:9093,OUTSIDE://:19092
+      KAFKA_ADVERTISED_LISTENERS: INSIDE://kafka:9092,OUTSIDE://localhost:${LOCAL_KAFKA_PORT:-19092}
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INSIDE:PLAINTEXT,OUTSIDE:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INSIDE
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    healthcheck: { test: /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --list, interval: 5s, timeout: 15s, retries: 20 }
+
+  mail: # Catches every email instead of sending it, and forgets them on `down`. SMTP on mail:1025, inbox at http://localhost:18025
+    image: axllent/mailpit:v1.35
+    ports: ["127.0.0.1:${LOCAL_MAIL_PORT:-11025}:1025", "127.0.0.1:${LOCAL_MAIL_UI_PORT:-18025}:8025"]
+    healthcheck: { test: /mailpit readyz, interval: 2s, timeout: 3s, retries: 20 }
+
+  aws: # S3, SQS, SNS, DynamoDB and more, in memory: buckets and queues are gone after a stop, so create them in a setup step. Endpoint http://aws:5000, any key and secret.
+    image: motoserver/moto:5.2.7
+    ports: ["127.0.0.1:${LOCAL_AWS_PORT:-15000}:5000"]
+    healthcheck:
+      test: python -c "import urllib.request as r; r.urlopen('http://127.0.0.1:5000/moto-api/', timeout=2)"
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  mysql:
+  mongo:
+  redis:
+  rabbitmq:
+  kafka:

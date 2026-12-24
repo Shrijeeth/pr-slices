@@ -1,6 +1,6 @@
 {
   "name": "pr-slices",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "private": true,
   "description": "Coding-agent plugin for reviewing large pull requests",
   "repository": {
@@ -11,6 +11,8 @@
   "scripts": {
     "check-frontmatter": "node scripts/check-frontmatter.mjs",
     "test": "python3 -m unittest discover -s tests",
+    "test:stack": "python3 tests/stack_check.py",
+    "test:backing": "python3 tests/backing_check.py",
     "test:browser": "node --test --test-concurrency=1 --test-timeout=60000 tests/test_capture.mjs tests/test_page.mjs"
   },
   "devDependencies": {

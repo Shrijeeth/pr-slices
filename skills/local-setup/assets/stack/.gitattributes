@@ -1,0 +1,2 @@
+# With Windows line endings, the proxy's start script does not run.
+*.sh text eol=lf
