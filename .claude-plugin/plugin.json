@@ -1,6 +1,6 @@
 {
   "name": "pr-slices",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Review pull requests too large to read line by line, from several angles, on one offline page. Also gets any app running locally, from a monolith to microservices, so its screens can be checked.",
   "author": {
     "name": "Shrijeeth S",

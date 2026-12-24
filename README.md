@@ -33,7 +33,7 @@ For Copilot in VS Code, cloud agents, or any other agent that reads [Agent Skill
 npx skills add Shrijeeth/pr-slices
 ```
 
-You need git, Python 3.8+, and the [GitHub CLI](https://cli.github.com) signed in. There are no packages to install. Screenshots also need Chrome, Node.js and a running copy of the app: a local setup, or a staging or preview link that runs the pull request's code. Without one, the page says that nobody looked at the screen, and what it needs.
+You need git, Python 3.8+, and the [GitHub CLI](https://cli.github.com) signed in. There are no packages to install. Screenshots also need Chrome, Node.js and a running copy of the app: a local setup, or a staging or preview link that runs the pull request's code. Without one, the page says that nobody looked at the screen, and what it needs. The page itself opens in any current Chrome, Safari or Firefox.
 
 ## Use
 
@@ -101,6 +101,7 @@ npm test
 npm run test:stack                                      # needs Docker
 npm run test:backing                                    # needs Docker, and about 3 GB of images
 npx playwright install ffmpeg && npm run test:browser   # needs Chrome
+npx playwright install webkit && BROWSER=webkit node --test tests/test_page.mjs   # Safari's engine; or firefox
 claude plugin validate .
 ```
 

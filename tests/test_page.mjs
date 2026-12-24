@@ -1,11 +1,12 @@
-// Opens the review page in Chrome with hostile and awkward data. Run: npm run test:browser
+// Opens the review page with hostile and awkward data. Run: npm run test:browser
+// In Safari's or Firefox's engine: BROWSER=webkit (or firefox) node --test tests/test_page.mjs, after npx playwright install webkit firefox
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { chromium } from "playwright";
+import * as playwright from "playwright";
 
 const HOSTILE = `</script><img src=x onerror="window.pwned=1"><b>x</b>`;
 const LONG = "a_very_long_name_without_any_place_to_break_".repeat(4);
@@ -29,12 +30,12 @@ const page = (change = {}) => {
     .replace("__PR_SLICES_DATA__", () => JSON.stringify(data).replaceAll("<", "\\u003c"));
 };
 let browser, folder;
-before(async () => { folder = mkdtempSync(join(tmpdir(), "page-")); writeFileSync(join(folder, "a.html"), page()); browser = await chromium.launch({ channel: "chrome" }); });
+before(async () => { folder = mkdtempSync(join(tmpdir(), "page-")); writeFileSync(join(folder, "a.html"), page()); browser = await (process.env.BROWSER ? playwright[process.env.BROWSER].launch() : playwright.chromium.launch({ channel: "chrome" })); });
 after(async () => { await browser.close(); rmSync(folder, { recursive: true, force: true }); });
 
 async function open({ width = 1440, height = 900, keep = {}, name = "a.html", scheme = "light" } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, reducedMotion: "reduce", colorScheme: scheme }), tab = await context.newPage(), errors = [];
-  tab.setDefaultTimeout(5000);
+  tab.setDefaultTimeout(15000);
   tab.on("pageerror", (error) => errors.push(error.message));
   tab.on("console", (message) => message.type() === "error" && errors.push(message.text()));
   tab.on("request", (request) => /^(http|ws)/.test(request.url()) && errors.push(`network: ${request.url()}`));
@@ -127,9 +128,14 @@ test("tooltips wear the current look, wait for the first hover, and work from th
   await Promise.all(LOOKS.map(async (look) => {
     const { tab, errors } = await open({ keep: { look } }), tip = tab.locator("#tip");
     const over = tab.locator(".seg label");
+    await tab.evaluate(() => {
+      const box = document.querySelector("#tip"), open = box.showPopover.bind(box);
+      addEventListener("pointerover", (event) => { if (event.target.closest("[data-tip]")) window.hovered ??= performance.now(); }, true);
+      box.showPopover = () => { window.waited ??= performance.now() - window.hovered; open(); };
+    });
     await over.nth(0).hover();
-    assert.ok(await tip.isHidden(), `${look}: shown at once on a passing hover`);
     await tip.waitFor();
+    assert.ok(await tab.evaluate(() => window.waited) > 400, `${look}: shown at once on a passing hover`);
     assert.match(await tip.textContent(), /sidebar/);
     for (const [n, words] of [[1, /One slice at a time/], [2, /full width/]]) {
       await over.nth(n).hover();
@@ -154,8 +160,23 @@ test("tooltips wear the current look, wait for the first hover, and work from th
   assert.match(await tab.locator("#tip").textContent(), /One slice at a time/);
   assert.ok(await tab.locator("#tip").isVisible());
   assert.equal(await tab.evaluate(() => document.activeElement.getAttribute("aria-describedby")), "tip");
+  const ring = () => tab.evaluate(() => getComputedStyle(document.activeElement.closest("label")).outlineStyle);
+  assert.equal(await ring(), "solid");
   await tab.keyboard.press("Escape");
   assert.ok(await tab.locator("#tip").isHidden());
+});
+
+test("on a phone, menus are big enough to tap, do not make an iPhone zoom in, and the chosen tab is in full view", async () => {
+  const { tab, slices } = await open({ width: 390, height: 844 });
+  for (const slice of slices) {
+    await tab.locator(`#${slice}`).click();
+    const [clear, small] = await tab.evaluate((id) => [
+      document.querySelector("#tabs").getBoundingClientRect().right - document.getElementById(id).getBoundingClientRect().right,
+      [...document.querySelectorAll("select, input:not([type=checkbox], [type=radio])")].filter((one) => one.checkVisibility() && (one.offsetHeight < 44 || parseFloat(getComputedStyle(one).fontSize) < 16)).map((one) => one.outerHTML.slice(0, 60)),
+    ], slice);
+    assert.ok(clear >= 30, `${slice} is ${clear}px from the edge, under the fade`);
+    assert.deepEqual(small, [], slice);
+  }
 });
 
 test("without screenshots, the page says what the check needs, but only when the screen could change", async () => {
