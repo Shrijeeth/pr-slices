@@ -1,6 +1,12 @@
 # More than one service
 
-`assets/stack/` is a working example: nginx in front, two services, a setup step and Postgres. Copy it to `local/` with `cp -R`, because `proxy/host-address.envsh` must stay executable, then replace the examples. `assets/backing.yaml` has MySQL, MongoDB, Redis, RabbitMQ, Kafka, a mail catcher and AWS services to copy from.
+`assets/stack/` is a working example: nginx in front, two services, a setup step and Postgres. Copy it, then replace the examples. If `local/` already has files, look first: this replaces any with the same name.
+
+```bash
+mkdir -p local && cp -R <skill-dir>/assets/stack/. local/   # keeps proxy/host-address.envsh executable
+```
+
+`assets/backing.yaml` has MySQL, MongoDB, Redis, RabbitMQ, Kafka, a mail catcher and AWS services to copy from.
 
 ```text
 browser ──> nginx, http://localhost:8080 ──> web, in Docker
@@ -21,10 +27,10 @@ browser ──> nginx, http://localhost:8080 ──> web, in Docker
 This is what people do all day, so make it one command:
 
 ```bash
-ORDERS_URL=http://host.docker.internal:3001 docker compose up --wait
+ORDERS_URL=http://host.docker.internal:3001 docker compose up --wait --scale orders=0
 ```
 
-nginx now sends that route to port 3001 on this machine. Go back by running `up` without it. Three things to get right:
+nginx now sends that route to port 3001 on this machine, and the copy in Docker is stopped. Otherwise it would go on taking jobs from the queue or running schedules, and breakpoints would be missed. If the service has a separate worker or scheduler, stop that too with another `--scale`. Go back by running plain `up`. To get right:
 
 - The service outside Docker reaches its database through the published port, for example `localhost:15432`, not `postgres:5432`. Put these values in its own `.env.local.example`.
 - On Linux it must listen on Docker's bridge address (usually `172.17.0.1`), or on `0.0.0.0` if you trust the network, because that is where containers reach the machine. With Docker Desktop, `127.0.0.1` is enough.

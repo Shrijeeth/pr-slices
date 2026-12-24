@@ -34,16 +34,20 @@ services:
 
   rabbitmq:
     image: rabbitmq:4.3-management # Queues and messages at http://localhost:25672, app / local-only
+    hostname: rabbitmq # Its data folder is named after this. Without it, every new container starts empty.
+    volumes: ["rabbitmq:/var/lib/rabbitmq"]
     ports: ["127.0.0.1:${RABBITMQ_PORT:-15673}:5672", "127.0.0.1:${RABBITMQ_UI_PORT:-25672}:15672"]
     environment: { RABBITMQ_DEFAULT_USER: app, RABBITMQ_DEFAULT_PASS: local-only }
     healthcheck: { test: rabbitmq-diagnostics -q check_port_connectivity, interval: 5s, timeout: 15s, retries: 20 }
 
   kafka:
     image: apache/kafka:4.3.2
+    volumes: ["kafka:/var/lib/kafka/data"]
     # Kafka tells clients which address to use next, so containers and your machine need one each:
     # kafka:9092 between containers, localhost:19092 from your machine.
     ports: ["127.0.0.1:${KAFKA_PORT:-19092}:19092"]
     environment:
+      KAFKA_LOG_DIRS: /var/lib/kafka/data # Messages. They would go to /tmp otherwise, and be lost.
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
@@ -58,12 +62,12 @@ services:
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
     healthcheck: { test: /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --list, interval: 5s, timeout: 15s, retries: 20 }
 
-  mail: # Catches every email instead of sending it. SMTP on mail:1025, inbox at http://localhost:18025
+  mail: # Catches every email instead of sending it, and forgets them on `down`. SMTP on mail:1025, inbox at http://localhost:18025
     image: axllent/mailpit:v1.35
     ports: ["127.0.0.1:${MAIL_PORT:-11025}:1025", "127.0.0.1:${MAIL_UI_PORT:-18025}:8025"]
     healthcheck: { test: /mailpit readyz, interval: 2s, timeout: 3s, retries: 20 }
 
-  aws: # S3, SQS, SNS, DynamoDB and more, in memory. Endpoint http://aws:5000, any key and secret.
+  aws: # S3, SQS, SNS, DynamoDB and more, in memory: buckets and queues are gone after a stop, so create them in a setup step. Endpoint http://aws:5000, any key and secret.
     image: motoserver/moto:5.2.7
     ports: ["127.0.0.1:${AWS_PORT:-15000}:5000"]
     healthcheck:
@@ -76,3 +80,5 @@ volumes:
   mysql:
   mongo:
   redis:
+  rabbitmq:
+  kafka:

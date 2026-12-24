@@ -59,9 +59,5 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Every backing service becomes healthy
-        run: docker compose -f skills/local-setup/assets/backing.yaml up --wait --wait-timeout 240
-
-      - name: What did not start
-        if: failure()
-        run: docker compose -f skills/local-setup/assets/backing.yaml logs --tail 30
+      - name: Every backing service starts, and keeps its data after a stop
+        run: npm run test:backing

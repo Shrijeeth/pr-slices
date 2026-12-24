@@ -9,8 +9,8 @@ services:
     ports: ["127.0.0.1:${PORT:-8080}:80"]
     environment:
       NGINX_ENVSUBST_FILTER: _URL$$
-      # To run one service in your editor or debugger, point it at your machine and run `up` again:
-      #   ORDERS_URL=http://host.docker.internal:3001 docker compose up --wait
+      # To run one service in your editor or debugger, send its route to your machine and stop its copy here:
+      #   ORDERS_URL=http://host.docker.internal:3001 docker compose up --wait --scale orders=0
       WEB_URL: ${WEB_URL:-http://web:3000}
       ORDERS_URL: ${ORDERS_URL:-http://orders:3000}
     volumes:

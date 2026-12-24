@@ -4,25 +4,123 @@
   docker compose --profile "*" config --format json | python3 check_stack.py
 
 Problems (exit code 1) can expose, mix up or change something outside this setup. Notes are for you
-to judge. It never prints the value of a setting, because values can be secrets.
+to judge. Settings can hold secrets, so it prints nothing of a value except a host it read for certain.
 """
+import ipaddress
 import json
 import re
 import socket
 import sys
 
 LOOPBACK = {"127.0.0.1", "::1"}
-NEAR = LOOPBACK | {"localhost", "0.0.0.0", "host.docker.internal"}
-ADDRESS = re.compile(r"\b[a-z][a-z0-9+.-]*://(?:[^/\s@,]*@)?(\[[0-9a-f:]+\]|[^/\s:,?#\"']+)", re.IGNORECASE)
-HOST_KEY = re.compile(r"(?:^|_)(?:HOST|HOSTNAME|SERVER|ENDPOINT|BROKERS?|ADDR)$", re.IGNORECASE)
+ANY = "0.0.0.0"
+NEAR = LOOPBACK | {"localhost", "0.0.0.0", "::", "host.docker.internal", "*", "+", ".", "(local)", "(localdb)"}
+NEAR_ENDINGS = (".localhost", ".example", ".invalid", ".test", "example.com", "example.org", "example.net")
+
+SCHEME = re.compile(r"(?:^|(?<=[\s,;\"'\[:]))[a-z][a-z0-9+.-]*://", re.IGNORECASE)
+# How a value can be written: addresses, alone or in a list; name=value pairs; or Go's user:password@tcp(host).
+ADDRESSES = re.compile(r"[\s\"'\[]*(?:jdbc:)?[a-z][a-z0-9+.-]*://", re.IGNORECASE)
+PAIRS = re.compile(r"\s*[a-z][\w .-]*=", re.IGNORECASE)
+GO_ADDRESS = re.compile(r"[^()]*@tcp6?\(([^()]*)\)(?:/[^()]*)?", re.IGNORECASE)
+HOST_NAMES = {"server", "data source", "host", "hostname", "hostaddr", "addr", "address", "network address", "endpoint", "accountendpoint", "bootstrap.servers"}
+HOST_KEY = re.compile(r"(?:^|[_.:-])(?:PG)?(?:HOST(?:S|NAMES?|ADDR)?|SERVERS?|ENDPOINTS?|BROKERS?|ADDR(?:S|ESS|ESSES)?)$", re.IGNORECASE)
+NOT_A_HOST_KEY = re.compile(r"(?:MODULE|CLASS|PACKAGE|FILE|PATH)$", re.IGNORECASE)
+HOST = re.compile(r"(?:[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?\.)*[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?\.?", re.IGNORECASE)
+# A host name in the middle of any text. Two-letter endings are countries, unless they are usually files.
+ANY_HOST = re.compile(r"(?<![\w.-])(?:\d{1,3}(?:\.\d{1,3}){3}|(?:[a-z0-9_-]+\.)+(?:com|net|org|io|dev|app|cloud|internal|local|corp|lan|info|biz|tech|"
+                      r"(?!py|js|ts|sh|md|rs|so|pl|cc|ps|mk|ml|db|gz)[a-z]{2}))(?![\w-]|\.\w)", re.IGNORECASE)
 
 
-def hosts(key, value):
-    """The machines a setting points at: from addresses in it, or the whole value of a *_HOST setting."""
-    found = [host.strip("[]") for host in ADDRESS.findall(value)]
-    if not found and HOST_KEY.search(key):
-        found = [part.strip().rsplit(":", 1)[0] for part in value.split(",") if part.strip()]
-    return {host.lower() for host in found}
+def read_hosts(text):
+    """The hosts in `user:password@host:port,host:port`, and whether all of it was understood."""
+    before, _, after = text.rpartition("@")
+    # With several logins in one list, or an @ in a password, only what follows the last @ is certain.
+    found, certain = set(), not ("@" in before and "," in before)
+    for part in filter(None, (part.strip() for part in after.split(","))):
+        match = re.fullmatch(r"(?:\[([0-9a-f:.]+)\]|([^:\[\]]*))(?::\d*)?", part, re.IGNORECASE)
+        host = (match.group(1) or match.group(2)) if match else part
+        host = re.sub(r"^\*\.", "", host)
+        if host in NEAR or HOST.fullmatch(host) or (":" in host and is_ip(host)):
+            found.add(host.lower())
+        elif host:
+            return set(), False
+    return found, certain
+
+
+def is_ip(text):
+    try:
+        ipaddress.ip_address(text)
+    except ValueError:
+        return False
+    return True
+
+
+def read_addresses(value):
+    """The hosts in one or more scheme://... addresses."""
+    found, certain, schemes = set(), True, list(SCHEME.finditer(value))
+    for n, scheme in enumerate(schemes):
+        rest = value[scheme.end():schemes[n + 1].start() if n + 1 < len(schemes) else len(value)]
+        address = re.split(r"[/?#;\s\"'\\]", rest, maxsplit=1)[0]
+        if "@" in rest[len(address):]:
+            certain = False  # Part of a password, or of the path: it could be either.
+            continue
+        if not address and len(schemes) == 1 and "?" in rest:  # postgresql:///name?host=...
+            hosts, sure = read_pairs(rest.split("?", 1)[1], "&")
+        else:
+            hosts, sure = read_hosts(address)
+        found, certain = found | hosts, certain and sure
+        if "?" in rest and n + 1 < len(schemes):
+            return found, False  # What looks like the next address may be inside an option of this one.
+    return found, certain
+
+
+def read_pairs(value, separator):
+    """The hosts in name=value pairs: `Server=...;Password=...`, or `host=... password=...`."""
+    pairs = [pair.partition("=") for pair in value.split(separator)]
+    hosts = [text.strip() for name, _, text in pairs if name.strip().lower() in HOST_NAMES]
+    if len(hosts) > 1 or (hosts and re.search(r"[\"'{]", value)) or any(re.search(r"[\s=]", host) for host in hosts):
+        return set(), False  # One of them may be the inside of a password.
+    if not hosts or hosts[0].startswith("/"):  # A socket on this machine.
+        return set(), True
+    if SCHEME.match(hosts[0]):
+        return read_addresses(hosts[0])
+    text = re.sub(r"^(?:tcp|np|lpc|admin):", "", hosts[0], flags=re.IGNORECASE)
+    return read_hosts(re.sub(r",\d+$", "", text.split("\\")[0]))
+
+
+def targets(key, value):
+    """The hosts a setting points at, and whether it was understood.
+
+    The format is decided first, and only the place where it keeps its host is read. The rest may be a secret."""
+    go = GO_ADDRESS.fullmatch(value)
+    if ADDRESSES.match(value):
+        return read_addresses(value)
+    if PAIRS.match(value):
+        return read_pairs(value, ";" if ";" in value else None)
+    if go:
+        return read_hosts(go.group(1))
+    if value.lower().startswith("jdbc:") or "://" in value or "@tcp" in value:
+        return set(), False
+    if HOST_KEY.search(re.sub(r"(?<=[a-z])(?=[A-Z])", "_", key)) and not value.isdigit() and not value.startswith("/"):
+        value = re.sub(r",\s+", ",", value.strip())
+        return (set(), False) if re.search(r"[\s;=]", value) else read_hosts(value)
+    return set(), True
+
+
+def is_outside(host, names):
+    host = host.lower().rstrip(".")
+    return host not in names and host not in NEAR and not host.startswith("127.") and not host.endswith(NEAR_ENDINGS)
+
+
+def outside(key, value, names):
+    """What to say about a setting that leaves this setup, or may do so."""
+    found, certain = targets(key, value)
+    notes = [f"points outside this setup, at {host}. Make sure it is not production" for host in sorted(found) if is_outside(host, names)]
+    if not certain:
+        notes.append("could not be read for certain. Look where it points")
+    elif not NOT_A_HOST_KEY.search(key) and any(is_outside(host, names | found) for host in ANY_HOST.findall(value)):
+        notes.append("seems to contain a host name outside this setup. Make sure it is not production")
+    return notes
 
 
 def in_use(port):
@@ -34,9 +132,9 @@ def in_use(port):
 def check(config, busy=in_use):
     problems, notes = [], []
     services = config.get("services") or {}
-    names = set(services) | NEAR
+    names = set(services)
     for name, service in services.items():
-        names |= {name, service.get("hostname") or name}
+        names |= {name.lower(), (service.get("hostname") or name).lower()}
         for network in (service.get("networks") or {}).values():
             names |= set((network or {}).get("aliases") or [])
     if re.search(r"change-?me", config.get("name") or "", re.IGNORECASE):
@@ -61,11 +159,15 @@ def check(config, busy=in_use):
                 problems.append(f"{name}: port {number or port.get('target')} is open to your network, put 127.0.0.1: in front")
             if not number.isdigit():
                 continue
-            if number in published:
-                problems.append(f"{name}: port {number} is also published by {published[number]}")
-            elif busy(int(number)):
+            # The same number is free to be used again for UDP, or on another address of this machine.
+            address, slot = port.get("host_ip") or ANY, (number, port.get("protocol") or "tcp")
+            taken = published.setdefault(slot, {})
+            other = next((taken[one] for one in taken if one == address or ANY in (one, address)), None)
+            if other:
+                problems.append(f"{name}: port {number} is also published by {other}")
+            elif slot[1] == "tcp" and not taken and busy(int(number)):
                 notes.append(f"{name}: port {number} is in use now. Fine if this setup is running, otherwise choose another")
-            published[number] = name
+            taken[address] = name
         for other, how in (service.get("depends_on") or {}).items():
             if how.get("condition") == "service_started":
                 notes.append(f"{name}: starts before {other} is ready, use service_healthy or service_completed_successfully")
@@ -75,9 +177,13 @@ def check(config, busy=in_use):
             if value is None or value == "":
                 notes.append(f"{name}: {key} is empty")
                 continue
-            for host in sorted(hosts(key, str(value)) - names):
-                if not host.endswith((".localhost", ".example", ".invalid", ".test")):
-                    notes.append(f"{name}: {key} points outside this setup, at {host}. Make sure it is not production")
+            notes += [f"{name}: {key} {note}" for note in outside(key, str(value), names)]
+        for part in ("entrypoint", "command"):
+            words = service.get(part) or []
+            for word in (words if isinstance(words, str) else " ".join(map(str, words))).split():
+                word = re.sub(r"^--?[\w-]+=", "", word).strip("\"'")
+                if ADDRESSES.match(word):
+                    notes += [f"{name}: its {part} {note}" for note in outside("", word, names)]
     return problems, notes
 
 

@@ -43,15 +43,84 @@ class CheckStack(unittest.TestCase):
             self.assertIn(words, problems[0])
         self.assertIn("placeholder name", run({"name": "change-me-local"})[0][0])
 
-    def test_settings_that_leave_the_setup_are_named_but_never_shown(self):
-        env = {"DATABASE_URL": "postgresql://root:hunter2@db.prod.acme.com:5432/x", "REDIS_HOST": "cache.acme.com:6379",
-               "KAFKA_BROKERS": "kafka:9092,b2.acme.com:9092", "API_KEY": "sk-hunter2", "TOKEN": "", "NAME": "acme.com"}
-        problems, notes = run(stack(api={"image": "a:1", "environment": env}, kafka={"image": "k:1"}))
+    def notes(self, key, value):
+        problems, notes = run(stack(api={"image": "a:1", "environment": {key: value}}, db={"image": "d:1"}, kafka={"image": "k:1"}))
         self.assertEqual(problems, [])
-        self.assertEqual([note.split(".")[0] for note in notes], [
-            "api: DATABASE_URL points outside this setup, at db", "api: REDIS_HOST points outside this setup, at cache",
-            "api: KAFKA_BROKERS points outside this setup, at b2", "api: TOKEN is empty"])
-        self.assertNotIn("hunter2", " ".join(notes))
+        return notes
+
+    def test_a_setting_that_leaves_the_setup_is_named_with_its_host(self):
+        for key, value, *hosts in (
+            ("DATABASE_URL", "postgresql://root:hunter2@db.prod.acme.com:5432/x", "db.prod.acme.com"),
+            ("DATABASE_URL", "postgresql://root:p@ssw0rd@db.prod.acme.com/x", "db.prod.acme.com"),
+            ("MONGO_URL", "mongodb://u:hunter2@db:27017,m2.acme.com:27017/x?replicaSet=r", "m2.acme.com"),
+            ("ORIGINS", '["http://localhost:3000", "https://shop.acme.com"]', "shop.acme.com"),
+            ("CACHE", "redis://[2001:db8::1]:6379", "2001:db8::1"),
+            ("DB", "postgresql:///x?host=db.prod.acme.com&password=hunter2", "db.prod.acme.com"),
+            ("DSN", "root:hunter2@tcp(db.prod.acme.com:3306)/x", "db.prod.acme.com"),
+            ("SMTP_SERVER", "mailer:hunter2@smtp.acme.com:587", "smtp.acme.com"),
+            ("SQL_SERVER", "Server=tcp:sql.acme.com,1433;User Id=sa;Password=hunter2", "sql.acme.com"),
+            ("ConnectionStrings__Main", "Data Source=sql.acme.com\\MAIN;Password=hunter2", "sql.acme.com"),
+            ("PG", "host=a.acme.com,b.acme.com user=root password=hunter2", "a.acme.com", "b.acme.com"),
+            ("BUS", "Endpoint=sb://bus.acme.com/;SharedAccessKey=hunter2=", "bus.acme.com"),
+            ("SQL", "Password= host=hunter2;Server=sql.acme.com", "sql.acme.com"),
+            ("PGHOST", "db.prod.acme.com", "db.prod.acme.com"),
+            ("KAFKA_BOOTSTRAP_SERVERS", "kafka:9092,b2.acme.com:9092", "b2.acme.com"),
+            ("ELASTICSEARCH_HOSTS", "es1.acme.com, es2.acme.com:9200", "es1.acme.com", "es2.acme.com"),
+            ("DB_ADDRESS", "10.1.2.3:5432", "10.1.2.3"),
+            ("Redis__Host", "cache", "cache"),
+            ("dbHost", "cache", "cache"),
+        ):
+            with self.subTest(key=key, value=value):
+                self.assertEqual(self.notes(key, value), [f"api: {key} points outside this setup, at {host}. Make sure it is not production" for host in hosts])
+
+    def test_what_cannot_be_read_for_certain_is_reported_but_not_shown(self):
+        for key, value in (
+            ("DATABASE_URL", "postgresql://root:hun/ter2@db.prod.acme.com/x"), ("DATABASE_URL", "postgresql://root:hun ter2@db.prod.acme.com/x"),
+            ("DATABASE_URL", "postgresql://root:hun#ter2@db"), ("DATABASE_URL", "jdbc:postgresql://db/x?user=root&password=hunter2@x"),
+            ("DATABASE_URL", "jdbc:oracle:thin:root/hunter2@db.prod.acme.com:1521:x"), ("REDIS_URL", "redis://:hunter2"),
+            ("AMQP", "amqp://u:hunter2@db,u:hunter2@rabbit.acme.com"), ("SMTP_SERVER", "smtp.acme.com password hunter2"),
+            ("PG", "password='x host=hunter2' host=db.prod.acme.com"), ("DB_HOST", "hunter2!"),
+            ("WHATEVER", "db.prod.acme.com"), ("CONFIG", '{"db": "db.prod.acme.com", "key": "hunter2"}'), ("API_KEY", "hunter2.acme.com"),
+            ("REGION_DB", "root:hunter2@10.1.2.3"),
+            ("SQL", "Server=sql.acme.com;Password=;Server=hunter2"), ("SQL", "Password=a://hunter2;Server=sql.acme.com;Host=x"),
+            ("DATABASE_URL", "postgresql://root:;host=hunter2/@db.prod.acme.com/x"), ("DSN", "root:x@tcp(hunter2)@tcp(db.prod.acme.com)/x"),
+            ("DATABASE_URL", "jdbc:postgresql://db/x?password=,a://hunter2"), ("SMTP_SERVER", "mailer:x@tcp(hunter2)@smtp.acme.com"),
+            ("PG", "host=db.prod.acme.com password=,hunter2; user=x"),
+            ("REDIS_URL", "redis://:hun,hunter2'x://@db"),
+            ("DATABASE_URL", "jdbc:postgresql://db/x?password=a@tcp(hunter2)"), ("PG", "password=a://hunter2 host=db.prod.acme.com host=x"),
+        ):
+            with self.subTest(key=key, value=value):
+                text = " ".join(self.notes(key, value))
+                self.assertIn(f"api: {key} ", text)
+                for secret in ("hun", "ter2", "root", "smtp.acme", "db.prod"):
+                    self.assertNotIn(secret, text)
+
+    def test_settings_that_stay_inside_or_name_no_host_are_quiet(self):
+        for key, value in (
+            ("DATABASE_URL", "postgresql://app:local-only@db:5432/app?sslmode=disable"), ("DATABASE_URL", "sqlite:///data/app.db"),
+            ("PG", "host=/var/run/postgresql user=app"), ("PG", "host=db port=5432 password=local-only"), ("SQL", "Server=db,1433;Password=x"),
+            ("HOST", "0.0.0.0"), ("HOST", "::1"), ("HOST", "::"), ("BIND_ADDR", "[::]:8080"), ("LISTEN_ADDR", ":8080"), ("ASPNETCORE_URLS", "http://+:8080;http://*:8081"),
+            ("SELF", "http://api.localhost:8080"), ("ORIGIN", "https://shop.example.com"), ("KAFKA_BROKERS", "kafka:9092,localhost:19092"),
+            ("DJANGO_SETTINGS_MODULE", "shop.settings.dev"), ("ENTRY", "main.py"), ("LOG_FILE", "/var/log/app.log"), ("VERSION", "1.31.11"),
+            ("API_KEY", "sk-hunter2"), ("TZ", "Asia/Kolkata"), ("MAIN_CLASS", "com.acme.Main"), ("DEBUG", True), ("WORKERS", 4),
+        ):
+            with self.subTest(key=key, value=value):
+                self.assertEqual(self.notes(key, value), [])
+
+    def test_empty_settings_and_commands_are_read_too(self):
+        self.assertEqual(self.notes("TOKEN", ""), ["api: TOKEN is empty"])
+        self.assertEqual(self.notes("TOKEN", None), ["api: TOKEN is empty"])
+        _, notes = run(stack(api={"image": "a:1", "command": ["serve", "--db", "postgresql://root:hunter2@db.prod.acme.com/x"]}))
+        self.assertEqual(notes, ["api: its command points outside this setup, at db.prod.acme.com. Make sure it is not production"])
+
+    def test_one_port_number_can_be_used_twice_when_nothing_clashes(self):
+        def ports(*all_ports, busy=()):
+            return run(stack(a={"image": "a:1", "ports": [dict(zip(("host_ip", "published", "protocol"), port)) for port in all_ports]}), busy)
+        both = [("127.0.0.1", "53", "tcp"), ("127.0.0.1", "53", "udp"), ("::1", "53", "tcp"), ("::1", "53", "udp")]
+        self.assertEqual(ports(*both), ([], []))
+        self.assertEqual(len(ports(*both, busy=(53,))[1]), 1)
+        self.assertEqual(ports(both[0], both[0])[0], ["a: port 53 is also published by a"])
+        self.assertIn("a: port 53 is also published by a", ports(both[0], (None, "53", "tcp"))[0])
 
     def test_start_order_and_busy_ports_are_notes(self):
         config = stack(

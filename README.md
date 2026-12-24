@@ -99,6 +99,7 @@ npm ci
 npm run check-frontmatter
 npm test
 npm run test:stack                                      # needs Docker
+npm run test:backing                                    # needs Docker, and about 3 GB of images
 npx playwright install ffmpeg && npm run test:browser   # needs Chrome
 claude plugin validate .
 ```

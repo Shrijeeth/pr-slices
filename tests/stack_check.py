@@ -84,9 +84,21 @@ class Stack(unittest.TestCase):
             threading.Thread(target=server.serve_forever, daemon=True).start()
             self.addCleanup(server.server_close)
             self.addCleanup(server.shutdown)
-            compose(folder, "up", "--wait", "--wait-timeout", "120", ORDERS_URL=f"http://host.docker.internal:{server.server_port}")
+            compose(folder, "up", "--wait", "--wait-timeout", "120", "--scale", "orders=0", ORDERS_URL=f"http://host.docker.internal:{server.server_port}")
+            self.assertNotIn("orders", compose(folder, "ps", "--services").split())
             self.assertEqual(ask("/api/orders/7"), (200, "from the editor /api/orders/7"))
             self.assertEqual(ask("/")[0], 200)
+
+
+        with self.subTest("the prefix can be removed the way the comment says"):
+            route = os.path.join(folder, "proxy", "default.conf.template")
+            with open(route) as handle:
+                text = handle.read()
+            self.assertEqual(text.count("#rewrite "), 1)
+            with open(route, "w") as handle:
+                handle.write(text.replace("#rewrite ", "rewrite "))
+            compose(folder, "up", "--wait", "--wait-timeout", "120", "--force-recreate", "proxy", "orders")
+            self.assertEqual([json.loads(ask(path)[1])["path"] for path in ("/api/orders/7?x=1", "/api/orders")], ["/7?x=1", "/"])
 
 
 if __name__ == "__main__":
