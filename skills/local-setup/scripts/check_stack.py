@@ -114,10 +114,11 @@ def is_outside(host, names):
     return host not in names and host not in NEAR and not (host.startswith("127.") and is_ip(host)) and not f".{host}".endswith(NEAR_ENDINGS)
 
 
-def outside(key, value, names):
+def outside(key, value, names, show=True):
     """What to say about a setting that leaves this setup, or may do so."""
     found, certain = targets(key, value)
-    notes = [f"points outside this setup, at {host}. Make sure it is not production" for host in sorted(found) if is_outside(host, names)]
+    hosts = [f", at {host}" if show else "" for host in sorted(found) if is_outside(host, names)]
+    notes = [f"points outside this setup{host}. Make sure it is not production" for host in dict.fromkeys(hosts)]
     if not certain:
         notes.append("could not be read for certain. Look where it points")
     elif not NOT_A_HOST_KEY.search(key) and any(is_outside(host, names | found) for host in ANY_HOST.findall(value)):
@@ -191,11 +192,14 @@ def check(config, busy=in_use):
             notes += [f"{name}: {key} {note}" for note in outside(key, str(value), names)]
         for part in ("entrypoint", "command"):
             words = service.get(part) or []
+            found = []
             for word in (words if isinstance(words, str) else " ".join(map(str, words))).split():
                 # --db-host=..., -Dspring.datasource.url=..., DATABASE_URL=..., or the word itself.
                 option = re.fullmatch(r"([\w.-]+)=(.*)", word.strip("\"'").lstrip("-"))
                 key, value = option.groups() if option else ("", word.strip("\"'").lstrip("-"))
-                notes += [f"{name}: its {part} {note}" for note in outside(key, value.strip("\"'"), names)]
+                # Without the host: a password with a space in it is cut, and its middle can look like one.
+                found += [f"{name}: its {part} {note}" for note in outside(key, value.strip("\"'"), names, show=False)]
+            notes += dict.fromkeys(found)
     return problems, notes
 
 

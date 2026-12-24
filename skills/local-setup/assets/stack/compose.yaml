@@ -17,7 +17,9 @@ services:
       PROXY_TO_ORDERS_URL: ${PROXY_TO_ORDERS_URL:-http://orders:3000}
     volumes:
       - ./proxy/default.conf.template:/etc/nginx/templates/default.conf.template:ro
-      - ./proxy/host-address.envsh:/docker-entrypoint.d/11-host-address.envsh:ro
+      - ./proxy/host-address.sh:/host-address.sh:ro
+    # Read, not run, so it works without the executable bit, which Git on Windows does not record.
+    entrypoint: ["sh", "-c", ". /host-address.sh && exec /docker-entrypoint.sh nginx -g 'daemon off;'"]
     extra_hosts: ["host.docker.internal:host-gateway"] # Built into Docker Desktop, needed on Linux.
     healthcheck: { test: curl -fsS http://127.0.0.1/-/proxy, interval: 2s, timeout: 2s, retries: 15 }
 

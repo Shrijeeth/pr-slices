@@ -1,2 +1,2 @@
 # With Windows line endings, the proxy's start script does not run.
-*.envsh text eol=lf
+*.sh text eol=lf

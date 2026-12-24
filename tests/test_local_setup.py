@@ -110,7 +110,7 @@ class CheckStack(unittest.TestCase):
                 self.assertEqual(self.notes(key, value), [])
 
     def test_hosts_in_a_command_are_found_wherever_they_stand(self):
-        shown, hinted = "points outside this setup, at db.prod.acme.com", "seems to contain a host name outside this setup"
+        shown, hinted = "points outside this setup. Make sure", "seems to contain a host name outside this setup"
         for command, words in (
             (["psql", "-h", "db.prod.acme.com"], hinted), ("mysql -hdb.prod.acme.com", hinted), (["serve", "--db-host=db.prod.acme.com"], shown),
             (["java", "-Dspring.datasource.url=jdbc:postgresql://db.prod.acme.com/x", "-jar", "a.jar"], shown),
@@ -122,6 +122,10 @@ class CheckStack(unittest.TestCase):
                     self.assertEqual(len(notes), 1, notes)
                     self.assertIn(f"api: its {part} {words}", notes[0])
                     self.assertNotIn("hunter2", notes[0])
+                    self.assertNotIn("db.prod", notes[0])
+        _, notes = run(stack(api={"image": "a:1", "command": ["sh", "-c", "DATABASE_URL=postgresql://root:ab@hunter2 ef@db/x npm start"]}, db={"image": "d:1"}))
+        self.assertTrue(notes)
+        self.assertNotIn("hunter2", " ".join(notes))
         for command in ("python setup.py", "gunicorn shop.app:api --bind 0.0.0.0:8000", "node server.js", "java -jar app.jar", "psql -h db", "npm run build:dev",
                         "wait-for http://db:80", "mongod --replSet rs0 --bind_ip_all"):
             with self.subTest(command=command):
@@ -143,7 +147,7 @@ class CheckStack(unittest.TestCase):
         self.assertEqual(self.notes("TOKEN", ""), ["api: TOKEN is empty"])
         self.assertEqual(self.notes("TOKEN", None), ["api: TOKEN is empty"])
         _, notes = run(stack(api={"image": "a:1", "command": ["serve", "--db", "postgresql://root:hunter2@db.prod.acme.com/x"]}))
-        self.assertEqual(notes, ["api: its command points outside this setup, at db.prod.acme.com. Make sure it is not production"])
+        self.assertEqual(notes, ["api: its command points outside this setup. Make sure it is not production"])
 
     def test_one_port_number_can_be_used_twice_when_nothing_clashes(self):
         def ports(*all_ports, busy=()):

@@ -4,6 +4,7 @@ It uses its own project name and ports, and removes only what it started."""
 import http.client
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -26,9 +27,9 @@ def compose(folder, *args, fail=False, **env):
     return done.stdout
 
 
-def ask(path, body=None):
+def ask(path, body=None, host=None):
     link = http.client.HTTPConnection("127.0.0.1", PORT, timeout=10)
-    link.request("POST" if body else "GET", path, body)
+    link.request("POST" if body else "GET", path, body, {"Host": host} if host else {})
     reply = link.getresponse()
     answer = reply.status, reply.read().decode()
     link.close()
@@ -93,15 +94,19 @@ class Stack(unittest.TestCase):
             self.assertEqual(ask("/")[0], 200)
 
 
-        with self.subTest("the prefix can be removed the way the comment says"):
+        with self.subTest("the parts that are commented out work when turned on: removing the prefix, and a host name"):
             route = os.path.join(folder, "proxy", "default.conf.template")
             with open(route) as handle:
                 text = handle.read()
             self.assertEqual(text.count("#rewrite "), 1)
             with open(route, "w") as handle:
-                handle.write(text.replace("#rewrite ", "rewrite "))
+                start = text.index("#server {")
+                named = re.sub(r"^#", "", text[start:], flags=re.MULTILINE).replace("PROXY_TO_WEB_URL", "PROXY_TO_ORDERS_URL")
+                handle.write(text[:start].replace("#rewrite ", "rewrite ") + named)
             compose(folder, "up", "--wait", "--wait-timeout", "120", "--force-recreate", "proxy", "orders")
             self.assertEqual([json.loads(ask(path)[1])["path"] for path in ("/api/orders/7?x=1", "/api/orders")], ["/7?x=1", "/"])
+            self.assertEqual(json.loads(ask("/a", host="shop.localhost:8080")[1])["host"], "shop.localhost:8080")
+            self.assertIn("<h1>Shop</h1>", ask("/")[1])
 
 
 if __name__ == "__main__":

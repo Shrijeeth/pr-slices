@@ -1,22 +1,26 @@
 # Route the way production does: copy its paths or host names, body limit and timeouts.
 map $http_upgrade $connection_upgrade { default upgrade; '' close; }
 
+# These lines stand outside `server`, so that every block below has them. A block or location that sets
+# a proxy_set_header of its own gets none of the ones here: repeat them there.
+
+# Look names up on each request, not only at start. A service can then be stopped, rebuilt or
+# missing without taking the proxy down. That is also why each target goes through a variable.
+resolver 127.0.0.11 valid=2s ipv6=off;
+
+client_max_body_size 20m; # nginx allows 1 MB unless told otherwise.
+proxy_buffering off;      # Lets streamed answers and server-sent events through as they arrive.
+proxy_read_timeout 1h;    # Long enough to sit at a breakpoint, and for quiet WebSockets.
+proxy_http_version 1.1;
+proxy_set_header Upgrade $http_upgrade;
+proxy_set_header Connection $connection_upgrade;
+proxy_set_header Host $http_host;
+proxy_set_header X-Forwarded-Host $http_host;
+proxy_set_header X-Forwarded-Proto $scheme;
+proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+
 server {
   listen 80;
-  # Look names up on each request, not only at start. A service can then be stopped, rebuilt or
-  # missing without taking the proxy down. That is also why each target goes through a variable.
-  resolver 127.0.0.11 valid=2s ipv6=off;
-
-  client_max_body_size 20m; # nginx allows 1 MB unless told otherwise.
-  proxy_buffering off;      # Lets streamed answers and server-sent events through as they arrive.
-  proxy_read_timeout 1h;    # Long enough to sit at a breakpoint, and for quiet WebSockets.
-  proxy_http_version 1.1;
-  proxy_set_header Upgrade $http_upgrade;
-  proxy_set_header Connection $connection_upgrade;
-  proxy_set_header Host $http_host;
-  proxy_set_header X-Forwarded-Host $http_host;
-  proxy_set_header X-Forwarded-Proto $scheme;
-  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
 
   location = /-/proxy { access_log off; return 200 "ok\n"; }
 
@@ -30,3 +34,10 @@ server {
 
   location / { set $target ${PROXY_TO_WEB_URL}; proxy_pass $target; }
 }
+
+# If production uses host names, add a block for each, then open http://shop.localhost:8080
+#server {
+#  listen 80;
+#  server_name shop.localhost;
+#  location / { set $target ${PROXY_TO_WEB_URL}; proxy_pass $target; }
+#}

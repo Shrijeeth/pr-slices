@@ -3,7 +3,7 @@
 `assets/stack/` is a working example: nginx in front, two services, a setup step and Postgres. Copy it, then replace the examples. If `local/` already has files, look first: this replaces any with the same name.
 
 ```bash
-mkdir -p local && cp -R <skill-dir>/assets/stack/. local/   # keeps proxy/host-address.envsh executable
+mkdir -p local && cp -R <skill-dir>/assets/stack/. local/
 ```
 
 `assets/backing.yaml` has MySQL, MongoDB, Redis, RabbitMQ, Kafka, a mail catcher and AWS services to copy from.
@@ -18,7 +18,7 @@ browser ──> nginx, http://localhost:8080 ──> web, in Docker
 
 - **Copy production's routes.** Same paths or host names, same prefix handling, same body limit. Being on one address also means cookies and CORS behave as they do there.
 - **If the gateway has no route for the front end,** it is probably served from somewhere else, such as a CDN. Send `/` to it here, and say so.
-- **If production uses host names,** give each its own `server` block with `server_name shop.localhost;`. Chrome, Edge and Firefox send every `*.localhost` name to this machine and treat it as secure, so they need no hosts file or certificate. Some other browsers and tools do not resolve these names: check, and with curl use `--resolve shop.localhost:8080:127.0.0.1`.
+- **If production uses host names,** give each its own `server` block, like the one at the end of the proxy template. The headers and limits above the blocks apply to all of them. Chrome, Edge and Firefox send every `*.localhost` name to this machine and treat it as secure, so they need no hosts file or certificate. Some other browsers and tools do not resolve these names: check, and with curl use `--resolve shop.localhost:8080:127.0.0.1`.
 - **If something insists on HTTPS** (some sign-in providers do), use `mkcert`. It adds a trusted certificate authority to this machine, so ask first, and never copy its `rootCA-key.pem` anywhere.
 - **Services call each other by service name,** `http://orders:3000`, never through published ports. If production sends internal calls through the gateway, use `http://proxy`.
 
