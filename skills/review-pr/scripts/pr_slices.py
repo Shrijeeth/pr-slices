@@ -622,7 +622,7 @@ def page_data(review, facts, out):
                    "findings": [{**f, "in_diff": in_diff(f, known)} for f in review["findings"]]},
         "files": files,
         "brand": brand_color(os.path.join(out, "checkout"), facts["repo"], list(known)),
-        "visual": [f["path"] for f in facts["files"] if SCREEN_PATH.search(f["path"]) and needs_reading(f)],
+        "visual": [f["path"] for f in facts["files"] if SCREEN_PATH.search(f["path"]) and f["kind"] != "test" and needs_reading(f)],
         "uncovered": [f["path"] for f in facts["files"]
                       if f["kind"] == "source" and needs_reading(f) and f["status"] != "D" and f["path"] not in covered],
     }
@@ -656,6 +656,7 @@ def build(args):
     if data["visual"] and not review.get("screens"):
         print("these files can change what a user sees, but there are no screenshots:")
         print("\n".join("  " + path for path in data["visual"]))
+        print("ask the user for a local run, or a staging or preview link that runs this commit")
     if data["uncovered"]:
         print("source files no listed test covers:")
         print("\n".join("  " + path for path in data["uncovered"]))

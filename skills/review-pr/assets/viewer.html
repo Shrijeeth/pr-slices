@@ -99,7 +99,7 @@ code,.mono{font-family:var(--mono);font-size:.88em;overflow-wrap:anywhere}
 #list b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} #list .num{font-size:12px;color:var(--rail-soft)}
 #list .done b{color:var(--rail-soft)} #list [aria-current=true]{background:var(--rail-on);color:var(--rail-on-ink)} #list [aria-current=true] :is(b,.num){color:inherit;font-weight:600}
 main{padding:36px 40px 90px;max-width:1080px;min-width:0} main:focus,#peek:focus{outline:0}
-.stack>*+*{margin-top:36px} .prose{max-width:68ch} .prose p+p{margin-top:.8em}
+.stack>*+*{margin-top:36px} .prose{max-width:68ch} .prose p+p,.prose p+.dots{margin-top:.8em}
 #next{display:none}
 
 body:not([data-view=workbench]) #app{grid-template-columns:minmax(0,1fr)} body:not([data-view=workbench]) #app.open{grid-template-columns:minmax(0,1fr) minmax(0,46%)}
@@ -359,7 +359,7 @@ function needs() {
   if (uncovered.length) add("gap", "gap", plural(uncovered.length, "changed source file") + (uncovered.length === 1 ? " has" : " have") + " no test", uncovered.slice(0, 3).map(base).join(", ") + (uncovered.length > 3 ? "…" : ""), "", () => show("Tests"));
   const marked = review.screens.reduce((t, s) => t + s.issues.length, 0);
   if (marked) add("medium", "problem", plural(marked, "problem") + " on screen", review.screens.filter(s => s.issues.length).map(s => s.name).join(", "), "", () => show("Screens"));
-  else if (visual.length && !review.screens.length) add("not-run", "gap", "Nobody looked at the screen", plural(visual.length, "file") + " can change what a user sees", "not run", () => show("Screens"));
+  else if (visual.length && !review.screens.length) add("not-run", "gap", "Nobody looked at the screen", plural(visual.length, "file") + " can change what a user sees. Checking needs the app running locally, or a staging link", "not run", () => show("Screens"));
   if (openThreads.length) add("talk", "talk", plural(openThreads.length, "open review thread"), "Already on the pull request", "", () => show("Findings"));
   return out;
 }
@@ -454,12 +454,19 @@ function shot(s) {
     el("img", {src: s.image, alt: s.name + " screenshot"}));
   return el("figure", {}, el("h3", {}, s.name),
     el("figcaption", {}, s.issues.length ? el("ul", {}, s.issues.map(i => el("li", {}, rich(i)))) : none("No issues seen.")),
-    el("h4", {}, "Whole page. Click to enlarge."), zoom,
+    el("h4", {}, "Screenshot. Click to enlarge."), zoom,
     s.video && el("h4", {}, "Recording"),
     s.video && el("video", {src: s.video, controls: true, muted: true, playsInline: true, preload: "metadata", "aria-label": s.name + " recording"}));
 }
 const screens = () => review.screens.length ? [el("div.prose", {}, el("h2", {}, "How it looks at each size"), none("Screenshots and recordings catch layout problems, not everything. Click through the change yourself before you approve.")), el("div.shots", {}, review.screens.map(shot))]
-  : [el("div.prose", {}, el("h2", {}, "No screenshots"), el("p", {}, rich(review.no_screens)))];
+  : !visual.length ? [el("div.prose", {}, el("h2", {}, "No screenshots"), el("p", {}, rich(review.no_screens)))]
+  : [
+    el("div.prose", {}, el("h2", {}, "Nobody looked at the screen"), el("p", {}, rich(review.no_screens))),
+    el("div.prose", {}, el("h2", {}, "What this check needs"), el("p", {}, "A running copy of the app. Give your agent one of these and ask it to check the screens:"), el("ul.dots", {},
+      el("li", {}, "A local setup, and your permission to start the app on this machine."),
+      el("li", {}, "A staging or preview link that runs this pull request's code. If it runs the main branch, it shows the old screens."))),
+    el("div", {}, el("h2", {}, "Files that can change what a user sees"), el("ul.rows", {}, visual.map(p => el("li", {}, fileLink(p))))),
+  ];
 
 // ---------- listen: the browser's own on-device voices ----------
 let playing = false, para = 0, rate = 1, turn = 0;

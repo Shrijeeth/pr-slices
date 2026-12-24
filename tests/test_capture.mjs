@@ -45,6 +45,38 @@ test("an app that scrolls a panel, not the window, is scrolled and measured too"
   assert.match(stdout, /desktop: .* [4-7] moments\n {2}no sideways scrolling/);
 });
 
+// The height is in the header of every PNG.
+const height = (file) => readFileSync(file).readUInt32BE(20);
+const signIn = (inside) => `<!doctype html><meta name=viewport content="width=device-width"><body style="margin:0">
+  <button onclick='document.body.innerHTML = ${JSON.stringify(inside)}'>Sign in</button>`;
+
+test("after steps, the whole-page picture shows where they ended, from top to bottom", async () => {
+  writeFileSync(join(folder, "sign-in.html"), signIn("<div style=height:4000px>Account</div>"));
+  writeFileSync(join(folder, "sign-in.mjs"), `export default async (page, moment) => { await page.click("button"); await page.evaluate(() => scrollTo(0, 900)); await moment(); };`);
+  const out = join(folder, "signed-in");
+  await run("node", [script, pathToFileURL(join(folder, "sign-in.html")).href, out, "--steps", join(folder, "sign-in.mjs")]);
+  for (const size of ["phone", "tablet", "desktop"]) assert.equal(height(join(out, `${size}.png`)), 4000, size);
+  assert.equal(height(join(out, "phone-1.png")), 844);
+});
+
+test("a panel is scrolled from its top, and the picture shows its top, wherever the steps left it", async () => {
+  const orders = Array.from({ length: 50 }, (_, n) => `<p style=height:60px;margin:0>Order ${n + 1}</p>`).join("");
+  writeFileSync(join(folder, "panel.html"), signIn(`<main style=height:100vh;overflow:auto>${orders}</main>`));
+  const steps = (end) => `export default async (page, moment, scroll) => {
+    await page.click("button"); await moment(); await page.evaluate(() => document.querySelector("main").scrollTo(0, 1500)); ${end} };`;
+  for (const [name, end] of Object.entries({ left: "await moment();", scrolled: "await scroll();" })) {
+    const out = join(folder, name), picture = (file) => readFileSync(join(out, file)).toString("base64");
+    writeFileSync(join(folder, `${name}.mjs`), steps(end));
+    await run("node", [script, pathToFileURL(join(folder, "panel.html")).href, out, "--steps", join(folder, `${name}.mjs`)]);
+    const last = readdirSync(out).filter((file) => /^phone-\d+\.png$/.test(file)).length;
+    assert.ok(picture("phone.png") === picture("phone-1.png"), `${name}: the whole-page picture starts at the top`);
+    assert.ok(picture(`phone-${last}.png`) !== picture("phone-1.png"), `${name}: the last moment is further down`);
+    if (name === "left") continue;
+    assert.ok(last >= 5, `${last} moments`);
+    assert.ok(picture("phone-2.png") === picture("phone-1.png"), "scroll() starts at the top");
+  }
+});
+
 test("a wrong call explains itself", async () => {
   await assert.rejects(run("node", [script]), /usage: capture\.mjs/);
 });

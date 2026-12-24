@@ -46,7 +46,7 @@ Write this file in the folder `collect` made. Paths are always full repository p
 | `line` | A line of the file at the head commit. Leave it out for deleted files or whole-file points. |
 | `covers` | Changed files whose behaviour the assertions would catch breaking. Fill it in even for `not run`: it says what the tests are for, and `result` says whether they ran. |
 | `screens` | One per size, from `capture.mjs`, with what the critics saw and you confirmed. `video` is optional. |
-| `no_screens` | Give this or `screens`, never both. The page shows the reason, so be exact: "No user interface changed", or "The user asked not to run the app". |
+| `no_screens` | Give this or `screens`, never both. The page shows the reason, so be exact: "No user interface changed", or "The app needs a database that is not set up here, and there was no staging link". If files that affect the screen changed, the page adds what the check needs. |
 | `split`, `edges` | Optional, except that `split` is required when the decision is `split`. `build` lists the files on the map with no edge: connect the ones you saw connected in the code. |
 | `listen` | Four to eight paragraphs of two to four sentences, for someone not looking at a screen: what it is, how it flows, what to worry about, what you suggest. No code symbols or paths; say "the fetch script". |
 | `not_checked` | Everything skimmed, skipped or not run. Use `[]` only when it is true. |
