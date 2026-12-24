@@ -21,7 +21,11 @@ services:
 
   web:
     build: ../services/web
-    healthcheck: &http # The path must answer only when the service can really work.
+    restart: on-failure # As production would. Unlike unless-stopped, it does not start with the machine.
+    develop: { watch: [{ action: sync, path: ../services/web, target: /app }] } # docker compose watch
+    # Use a program the image has: these have Python. For Node: node -e "fetch('http://127.0.0.1:3000/health').then(r => process.exit(r.ok ? 0 : 1))"
+    # Without a health route, ask for a real page that needs no sign-in.
+    healthcheck: &http
       test: python -c "import urllib.request as r; r.urlopen('http://127.0.0.1:3000/health', timeout=2)"
       interval: 2s
       timeout: 3s
@@ -29,6 +33,7 @@ services:
 
   orders:
     build: ../services/orders
+    restart: on-failure
     environment: &orders-env
       DATABASE_URL: postgresql://app:local-only@postgres:5432/orders
     depends_on:

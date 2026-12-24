@@ -11,6 +11,7 @@ browser ──> nginx, http://localhost:8080 ──> web, in Docker
 ## Routing
 
 - **Copy production's routes.** Same paths or host names, same prefix handling, same body limit. Being on one address also means cookies and CORS behave as they do there.
+- **If the gateway has no route for the front end,** it is probably served from somewhere else, such as a CDN. Send `/` to it here, and say so.
 - **If production uses host names,** give each its own `server` block with `server_name shop.localhost;`. Chrome, Edge and Firefox send every `*.localhost` name to this machine and treat it as secure, so they need no hosts file or certificate. Some other browsers and tools do not resolve these names: check, and with curl use `--resolve shop.localhost:8080:127.0.0.1`.
 - **If something insists on HTTPS** (some sign-in providers do), use `mkcert`. It adds a trusted certificate authority to this machine, so ask first, and never copy its `rootCA-key.pem` anywhere.
 - **Services call each other by service name,** `http://orders:3000`, never through published ports. If production sends internal calls through the gateway, use `http://proxy`.
@@ -27,9 +28,21 @@ nginx now sends that route to port 3001 on this machine. Go back by running `up`
 
 - The service outside Docker reaches its database through the published port, for example `localhost:15432`, not `postgres:5432`. Put these values in its own `.env.local.example`.
 - On Linux it must listen on Docker's bridge address (usually `172.17.0.1`), or on `0.0.0.0` if you trust the network, because that is where containers reach the machine. With Docker Desktop, `127.0.0.1` is enough.
+- It reaches other services through the proxy, `http://localhost:8080/api/...`, because they have no ports of their own.
+- If its port or address is fixed in the code, use that port in `ORDERS_URL`. If it listens on every address, others on the network can reach it while it runs: tell the user.
 - Other containers that call this service directly need the same change: read the address from an environment variable, and add the `extra_hosts` line to them.
 
+Installed packages and virtual environments land in the service's folder, so check that git ignores them.
+
 For edits inside Docker, use [Compose Watch](https://docs.docker.com/compose/how-tos/file-watch/): `sync` for source, `rebuild` for the lockfile, and ignore `node_modules`.
+
+## Services without a Dockerfile
+
+Write a small one in `local/`, such as `local/orders.Dockerfile`, and point `build` at it with `context` and `dockerfile`. Do not reuse a production Dockerfile that leaves out the dev server or the tests; use its `target` for an earlier stage if it has one.
+
+- Start from the official image of the pinned version. Copy the lockfile and install first, then copy the code, so an edit does not reinstall everything.
+- Make the server listen on `0.0.0.0` inside the container. Many listen on `127.0.0.1` in development, and then nothing outside can reach them. Set it by option or command, not by editing the app.
+- Add `<name>.Dockerfile.dockerignore` next to it with `node_modules`, `.venv`, `.git` and `.env*`. Otherwise this machine's packages, built for another system, overwrite the image's.
 
 ## Start order
 

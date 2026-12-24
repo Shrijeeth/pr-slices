@@ -25,8 +25,10 @@ services:
       timeout: 10s
       retries: 30
 
-  redis:
+  redis: # For Valkey, use valkey/valkey:9 and valkey-cli. The rest is the same.
     image: redis:8
+    command: --appendonly yes # Keeps the data after a stop.
+    volumes: ["redis:/data"]
     ports: ["127.0.0.1:${REDIS_PORT:-16379}:6379"]
     healthcheck: { test: redis-cli ping | grep -q PONG, interval: 2s, timeout: 3s, retries: 20 }
 
@@ -73,3 +75,4 @@ services:
 volumes:
   mysql:
   mongo:
+  redis:

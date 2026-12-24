@@ -4,11 +4,10 @@ The backend is set up the same way for all of these. What changes is how the app
 
 ## Web app
 
-- Run the dev server on this machine and its services in Docker. Send API calls through the dev server's own proxy or through nginx, so the browser sees one address and CORS never comes up.
+- Alone, it runs on this machine with its services in Docker. As one of several services, it runs in Docker like the others. Send API calls through the dev server's own proxy or through nginx, so the browser sees one address and CORS never comes up.
 - Behind nginx, live reload needs the WebSocket headers, which the example has, and many dev servers must be told to accept the host name.
 - Variables built into the page (`VITE_`, `NEXT_PUBLIC_`, `EXPO_PUBLIC_`) are visible to everyone who opens it. No secrets there. They are read when the app is built, so restart after a change.
 - Server-rendered apps have two addresses for the API: `localhost` in the browser, the service name on the server. Give each its own variable.
-- Check the production build once as well. It often fails where the dev server does not.
 
 ## Mobile app
 
