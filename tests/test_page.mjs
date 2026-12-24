@@ -158,6 +158,18 @@ test("tooltips wear the current look, wait for the first hover, and work from th
   assert.ok(await tab.locator("#tip").isHidden());
 });
 
+test("without screenshots, the page says what the check needs, but only when the screen could change", async () => {
+  writeFileSync(join(folder, "no-ui.html"), page({ visual: [] }));
+  const [ui, none] = [await open(), await open({ name: "no-ui.html" })];
+  assert.match(await ui.tab.locator("main").textContent(), /needs the app running locally, or a staging link/);
+  for (const { tab } of [ui, none]) await tab.locator("#tab-Screens").click();
+  const [asked, quiet] = await Promise.all([ui, none].map(({ tab }) => tab.locator("main").innerText()));
+  assert.match(asked, /No screen here\.[^]*local setup[^]*staging or preview link that runs this pull request's code[^]*app\.html/);
+  assert.match(quiet, /No screen here\./);
+  assert.doesNotMatch(quiet, /staging/);
+  assert.deepEqual([...ui.errors, ...none.errors], []);
+});
+
 test("a review with almost nothing in it still opens", async () => {
   const bare = { ...review, layers: [], edges: [], findings: [], tests: [], not_checked: [] };
   writeFileSync(join(folder, "bare.html"), page({ review: bare, uncovered: [], visual: [], files: [{ path: "x.lock", old_path: null, status: "M", added: 1, deleted: 0, kind: "generated", duplicate_of: null, summary: "", needs_reading: false, patch: [], cut: 0 }], pr: { ...pr, checks: [], url: null } }));

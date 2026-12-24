@@ -656,6 +656,7 @@ def build(args):
     if data["visual"] and not review.get("screens"):
         print("these files can change what a user sees, but there are no screenshots:")
         print("\n".join("  " + path for path in data["visual"]))
+        print("ask the user for a local run, or a staging or preview link that runs this commit")
     if data["uncovered"]:
         print("source files no listed test covers:")
         print("\n".join("  " + path for path in data["uncovered"]))

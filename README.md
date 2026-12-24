@@ -33,7 +33,7 @@ For Copilot in VS Code, cloud agents, or any other agent that reads [Agent Skill
 npx skills add Shrijeeth/pr-slices
 ```
 
-You need git, Python 3.8+, and the [GitHub CLI](https://cli.github.com) signed in. There are no packages to install. Screenshots also need Chrome and Node.js.
+You need git, Python 3.8+, and the [GitHub CLI](https://cli.github.com) signed in. There are no packages to install. Screenshots also need Chrome, Node.js and a running copy of the app: a local setup, or a staging or preview link that runs the pull request's code. Without one, the page says that nobody looked at the screen, and what it needs.
 
 ## Use
 

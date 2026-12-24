@@ -287,7 +287,7 @@ class BuildTest(Repo):
         code, stdout, stderr = self.build(self.review(edges=[]))
         self.assertEqual(code, 0, stderr)
         self.assertIn("no connection", stdout)
-        self.assertRegex(stdout, r"no screenshots:\n  src/copy\.html")
+        self.assertRegex(stdout, r"no screenshots:\n  src/copy\.html\nask the user for a local run, or a staging or preview link")
 
     def test_the_generated_look_uses_the_nearest_project_colour(self):
         repo = os.path.join(self.out, "..", "colours")

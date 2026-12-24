@@ -25,11 +25,15 @@ tmux kill-session -t review
 
 ## User interfaces
 
-1. Start the app the way its README says, and note the pages and states the change affects.
+1. Get a running copy of the app, and note the pages and states the change affects. Either:
+   - **Local:** start it the way its README says.
+   - **Staging or preview link:** use one the user gave you. If you find one in the pull request, ask before opening it. Make sure it runs the head commit, because staging often runs the main branch and would show the old screens. If you cannot tell, say so in `not_checked`. Other people may share its data, so look and navigate only: do not submit, send or delete anything without asking.
+
+   The recorder opens a fresh browser that is not signed in. If the pictures show a login page, they do not count: ask the user for a test account, sign in from the steps file, and read the password from an environment variable, never from the file. The whole-page picture is taken before the steps run, so use a moment from after signing in as the `image`.
 2. Capture each page at three sizes. This uses the Chrome already installed. The first run downloads the `playwright` npm package, and recording needs its small ffmpeg (`npx -y playwright install ffmpeg`), so ask if they are not there yet.
 
    ```bash
-   npx -y -p playwright node <skill-dir>/scripts/capture.mjs http://localhost:3000/ "<output folder>/screens"
+   npx -y -p playwright node <skill-dir>/scripts/capture.mjs <local, staging or preview URL> "<output folder>/screens"
    ```
 
    Each size gives `phone.png` (the whole page), `phone.webm` (a recording) and `phone-1.png`, `phone-2.png`... (moments from it, in order). It also prints sideways scrolling, console errors and failed requests. Those are facts: report them.
