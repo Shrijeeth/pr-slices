@@ -47,7 +47,7 @@ tmux kill-session -t review
    };
    ```
 
-   `phone.png` then shows the whole page where the steps ended. If the app scrolls a panel instead of the window, that picture stops at the bottom of the window: end with `await scroll();`, the third argument, which goes through the panel and takes moments.
+   `phone.png` then shows the whole page where the steps ended. If the app scrolls a panel instead of the window, that picture shows only the top of the panel: end with `await scroll();`, the third argument, which goes through the panel and takes moments.
 3. Give each size to its own critic: a subagent told to follow [CRITIC.md](CRITIC.md), with the image paths, the moments in order, the screen size and what each screen is for. Give it read-only tools if you can choose. Do not tell it what you expect to be wrong. Without subagents, follow CRITIC.md yourself, one size at a time.
 4. Check each reported issue in the image yourself, then put it in `screens`. If it traces to a changed line, add a finding too.
 5. Fix issues only on the user's own branch and when asked. Take the same screenshot again to show the fix.

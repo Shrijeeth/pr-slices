@@ -38,9 +38,14 @@ const sidewaysBy = () => Math.max(document.documentElement.scrollWidth - documen
   .filter((box) => /auto|scroll/.test(getComputedStyle(box).overflowX) && box.clientHeight > innerHeight / 2 && box.clientWidth > document.documentElement.clientWidth / 2)
   .map((box) => box.scrollWidth - box.clientWidth));
 
-async function scrollThrough(page, moment) {
-  await moment();
+async function toTop(page) {
   await page.evaluate(markScroller);
+  await page.evaluate(() => { for (const box of [document.scrollingElement, window.captureScroller]) box.scrollTo({ top: 0, behavior: "instant" }); });
+}
+
+async function scrollThrough(page, moment) {
+  await toTop(page);
+  await moment();
   for (let step = 0; step < 6; step++) {
     const moved = await page.evaluate(() => {
       const box = window.captureScroller, before = box.scrollTop;
@@ -80,8 +85,8 @@ async function capture(browser, name, [width, height], url, folder, steps) {
     if (steps) {
       await steps(page, moment, () => scrollThrough(page, moment));
       await page.waitForLoadState("load");
-      // From the top, or a fixed header is drawn in the middle of the picture.
-      await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+      // Or a panel would show its end, and a fixed header would be drawn in the middle of the picture.
+      await toTop(page);
       await page.waitForTimeout(800);
       await wholePage();
     } else await scrollThrough(page, moment);
