@@ -29,7 +29,7 @@ tmux kill-session -t review
    - **Local:** start it the way its README says. If it has no working setup, the `local-setup` skill can make one.
    - **Staging or preview link:** use one the user gave you. If you find one in the pull request, ask before opening it. Make sure it runs the head commit, because staging often runs the main branch and would show the old screens. If you cannot tell, say so in `not_checked`. Other people may share its data, so look and navigate only: do not submit, send or delete anything without asking.
 
-   The recorder opens a fresh browser that is not signed in. If the pictures show a login page, they do not count: ask the user for a test account, sign in from the steps file, and read the password from an environment variable, never from the file. The whole-page picture is taken before the steps run, so use a moment from after signing in as the `image`.
+   The recorder opens a fresh browser that is not signed in. If the pictures show a login page, they do not count: ask the user for a test account, sign in from the steps file, and read the password from an environment variable, never from the file.
 2. Capture each page at three sizes. This uses the Chrome already installed. The first run downloads the `playwright` npm package, and recording needs its small ffmpeg (`npx -y playwright install ffmpeg`), so ask if they are not there yet.
 
    ```bash
@@ -46,6 +46,8 @@ tmux kill-session -t review
      await moment();
    };
    ```
+
+   `phone.png` then shows the whole page where the steps ended. If the app scrolls a panel instead of the window, that picture stops at the bottom of the window: end with `await scroll();`, the third argument, which goes through the panel and takes moments.
 3. Give each size to its own critic: a subagent told to follow [CRITIC.md](CRITIC.md), with the image paths, the moments in order, the screen size and what each screen is for. Give it read-only tools if you can choose. Do not tell it what you expect to be wrong. Without subagents, follow CRITIC.md yourself, one size at a time.
 4. Check each reported issue in the image yourself, then put it in `screens`. If it traces to a changed line, add a finding too.
 5. Fix issues only on the user's own branch and when asked. Take the same screenshot again to show the fix.

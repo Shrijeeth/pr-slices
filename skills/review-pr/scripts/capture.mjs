@@ -6,7 +6,8 @@
 // Writes <size>.png (the whole page), <size>.webm (the recording) and <size>-1.png, -2.png... (moments
 // from the recording, in order), and prints what a script can tell for certain: sideways scrolling,
 // console errors and failed requests. Without --steps the recording scrolls from top to bottom.
-// A steps file does more: `export default async (page, moment) => { await page.click("#menu"); await moment(); }`
+// A steps file does more: `export default async (page, moment, scroll) => { await page.click("#menu"); await moment(); }`
+// The whole page is then taken where the steps end. `scroll()` goes from top to bottom, taking moments.
 import { existsSync, mkdirSync, realpathSync, renameSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { delimiter, join, resolve } from "node:path";
@@ -69,12 +70,21 @@ async function capture(browser, name, [width, height], url, folder, steps) {
   try {
     await page.goto(url, { waitUntil: "load" });
     await page.waitForTimeout(800);
-    await page.screenshot({ path: join(folder, `${name}.png`), fullPage: true });
-    facts.sideways = await page.evaluate(sidewaysBy);
-    await steps(page, async () => {
+    const wholePage = () => page.screenshot({ path: join(folder, `${name}.png`), fullPage: true });
+    const moment = async () => {
       await page.screenshot({ path: join(folder, `${name}-${++facts.moments}.png`) });
       await page.waitForTimeout(400);
-    });
+    };
+    if (!steps) await wholePage();
+    facts.sideways = await page.evaluate(sidewaysBy);
+    if (steps) {
+      await steps(page, moment, () => scrollThrough(page, moment));
+      await page.waitForLoadState("load");
+      // From the top, or a fixed header is drawn in the middle of the picture.
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+      await page.waitForTimeout(800);
+      await wholePage();
+    } else await scrollThrough(page, moment);
     facts.sideways = Math.max(facts.sideways, await page.evaluate(sidewaysBy));
   } finally {
     await context.close();
@@ -101,7 +111,7 @@ async function main([url, folder, flag, file]) {
     throw new Error("usage: capture.mjs <url> <folder> [--steps steps.mjs]");
   }
   folder = resolve(folder);
-  const steps = file ? (await import(pathToFileURL(resolve(file)))).default : scrollThrough;
+  const steps = file ? (await import(pathToFileURL(resolve(file)))).default : null;
   mkdirSync(folder, { recursive: true });
   const browser = await startChrome();
   try {

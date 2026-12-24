@@ -45,6 +45,27 @@ test("an app that scrolls a panel, not the window, is scrolled and measured too"
   assert.match(stdout, /desktop: .* [4-7] moments\n {2}no sideways scrolling/);
 });
 
+// The height is in the header of every PNG.
+const height = (file) => readFileSync(file).readUInt32BE(20);
+const signIn = (inside) => `<!doctype html><meta name=viewport content="width=device-width"><body style="margin:0">
+  <button onclick='document.body.innerHTML = ${JSON.stringify(inside)}'>Sign in</button>`;
+
+test("after steps, the whole-page picture shows where they ended, from top to bottom", async () => {
+  writeFileSync(join(folder, "sign-in.html"), signIn("<div style=height:4000px>Account</div>"));
+  writeFileSync(join(folder, "sign-in.mjs"), `export default async (page, moment) => { await page.click("button"); await page.evaluate(() => scrollTo(0, 900)); await moment(); };`);
+  const out = join(folder, "signed-in");
+  await run("node", [script, pathToFileURL(join(folder, "sign-in.html")).href, out, "--steps", join(folder, "sign-in.mjs")]);
+  for (const size of ["phone", "tablet", "desktop"]) assert.equal(height(join(out, `${size}.png`)), 4000, size);
+  assert.equal(height(join(out, "phone-1.png")), 844);
+});
+
+test("steps can scroll through a panel that no whole-page picture reaches", async () => {
+  writeFileSync(join(folder, "panel.html"), signIn("<main style=height:100vh;overflow:auto><div style=height:3000px>Orders</div></main>"));
+  writeFileSync(join(folder, "panel.mjs"), `export default async (page, moment, scroll) => { await page.click("button"); await scroll(); };`);
+  const { stdout } = await run("node", [script, pathToFileURL(join(folder, "panel.html")).href, join(folder, "panel"), "--steps", join(folder, "panel.mjs")]);
+  assert.match(stdout, /phone: .* [4-7] moments/);
+});
+
 test("a wrong call explains itself", async () => {
   await assert.rejects(run("node", [script]), /usage: capture\.mjs/);
 });
