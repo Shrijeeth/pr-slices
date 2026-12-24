@@ -170,13 +170,15 @@ test("tooltips wear the current look, wait for the first hover, and work from th
   }
   await tab.keyboard.press("Escape");
   assert.ok(await tab.locator("#tip").isHidden());
-  // Chosen with the mouse, then Cmd+Tab to another window and back.
-  await tab.locator(".seg label").first().click();
-  await tab.mouse.move(900, 600);
-  await tab.waitForTimeout(250);
-  await tab.keyboard.press("Meta");
-  await tab.evaluate(() => { const one = document.activeElement; one.blur(); one.focus(); });
-  assert.ok(await tab.locator("#tip").isHidden(), "a tooltip opens on coming back to the window");
+  // Chosen with the mouse, then a shortcut to another window and back. After Shift, Chrome itself says :focus-visible.
+  for (const key of process.env.PAGE_BROWSER ? ["Meta", "Shift"] : ["Meta"]) {
+    await tab.locator(".seg label").first().click();
+    await tab.mouse.move(900, 600);
+    await tab.waitForTimeout(250);
+    await tab.keyboard.press(key);
+    await tab.evaluate(() => { const one = document.activeElement; one.blur(); one.focus(); });
+    assert.ok(await tab.locator("#tip").isHidden(), `${key}: a tooltip opens on coming back to the window`);
+  }
 });
 
 test("on a phone, menus are big enough to tap, do not make an iPhone zoom in, and the chosen tab is in full view", async () => {

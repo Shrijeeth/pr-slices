@@ -667,9 +667,9 @@ addEventListener("pointerover", e => {
 });
 document.documentElement.addEventListener("pointerleave", () => { tipFor = null; hideTip(); });
 // After an arrow key moves between radio buttons, Safari no longer says :focus-visible, so remember it here.
-// Cmd, Ctrl and Alt do not count: they are how people leave for another window and come back.
+// Only arrow keys count: Cmd or Shift can be the start of a shortcut that leaves for another window.
 const page = document.documentElement.dataset;
-addEventListener("keydown", e => { if (!e.metaKey && !e.ctrlKey && !e.altKey) page.keys = ""; }, true);
+addEventListener("keydown", e => { if (e.key.startsWith("Arrow")) page.keys = ""; }, true);
 addEventListener("pointerdown", () => { delete page.keys; }, true);
 addEventListener("focusin", e => { const n = e.target.closest("[data-tip]:not([data-tip=''])"); hideTip(); if (n && ("keys" in page || e.target.matches(":focus-visible"))) showTip(n, true); });
 for (const what of ["pointerdown", "keydown", "scroll", "resize"]) addEventListener(what, hideTip, true);
