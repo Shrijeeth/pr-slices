@@ -63,7 +63,7 @@ jobs:
 
       - run: node --test --test-timeout=120000 tests/test_page.mjs
         env:
-          BROWSER: ${{ matrix.browser }}
+          PAGE_BROWSER: ${{ matrix.browser }}
 
   stack:
     # On Linux, because reaching a service outside Docker works differently there than on a Mac.

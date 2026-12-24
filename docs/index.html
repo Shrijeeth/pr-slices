@@ -603,6 +603,9 @@ function setView(name) {
   $("tabs").setAttribute("aria-orientation", name === "workbench" ? "vertical" : "horizontal");
   measure();
   $("tab-" + slice)?.scrollIntoView({block: "nearest", inline: "center"});
+  // An arrow key moves the focus first and the layout after, so the tooltip has to follow its control.
+  const n = $("tip").matches(":popover-open") && document.activeElement.closest("[data-tip]");
+  if (n) showTip(n, true);
 }
 function measure() {
   const top = document.body.dataset.view !== "workbench" || innerWidth <= 900, bar = $("rail").offsetHeight, tabs = $("tabs").offsetHeight;
@@ -664,8 +667,9 @@ addEventListener("pointerover", e => {
 });
 document.documentElement.addEventListener("pointerleave", () => { tipFor = null; hideTip(); });
 // After an arrow key moves between radio buttons, Safari no longer says :focus-visible, so remember it here.
+// Cmd, Ctrl and Alt do not count: they are how people leave for another window and come back.
 const page = document.documentElement.dataset;
-addEventListener("keydown", () => { page.keys = ""; }, true);
+addEventListener("keydown", e => { if (!e.metaKey && !e.ctrlKey && !e.altKey) page.keys = ""; }, true);
 addEventListener("pointerdown", () => { delete page.keys; }, true);
 addEventListener("focusin", e => { const n = e.target.closest("[data-tip]:not([data-tip=''])"); hideTip(); if (n && ("keys" in page || e.target.matches(":focus-visible"))) showTip(n, true); });
 for (const what of ["pointerdown", "keydown", "scroll", "resize"]) addEventListener(what, hideTip, true);

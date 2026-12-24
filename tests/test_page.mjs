@@ -1,5 +1,5 @@
 // Opens the review page with hostile and awkward data. Run: npm run test:browser
-// In Safari's or Firefox's engine: BROWSER=webkit (or firefox) node --test tests/test_page.mjs, after npx playwright install webkit firefox
+// In Safari's or Firefox's engine: PAGE_BROWSER=webkit (or firefox) node --test tests/test_page.mjs, after npx playwright install webkit firefox
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -30,7 +30,7 @@ const page = (change = {}) => {
     .replace("__PR_SLICES_DATA__", () => JSON.stringify(data).replaceAll("<", "\\u003c"));
 };
 let browser, folder;
-before(async () => { folder = mkdtempSync(join(tmpdir(), "page-")); writeFileSync(join(folder, "a.html"), page()); browser = await (process.env.BROWSER ? playwright[process.env.BROWSER].launch() : playwright.chromium.launch({ channel: "chrome" })); });
+before(async () => { folder = mkdtempSync(join(tmpdir(), "page-")); writeFileSync(join(folder, "a.html"), page()); browser = await (process.env.PAGE_BROWSER ? playwright[process.env.PAGE_BROWSER].launch() : playwright.chromium.launch({ channel: "chrome" })); });
 after(async () => { await browser.close(); rmSync(folder, { recursive: true, force: true }); });
 
 async function open({ width = 1440, height = 900, keep = {}, name = "a.html", scheme = "light" } = {}) {
@@ -162,8 +162,21 @@ test("tooltips wear the current look, wait for the first hover, and work from th
   assert.equal(await tab.evaluate(() => document.activeElement.getAttribute("aria-describedby")), "tip");
   const ring = () => tab.evaluate(() => getComputedStyle(document.activeElement.closest("label")).outlineStyle);
   assert.equal(await ring(), "solid");
+  // The new layout moves the control across the page.
+  for (const key of ["ArrowLeft", "ArrowRight"]) {
+    await tab.keyboard.press(key);
+    const [tip, control] = await tab.evaluate(() => [document.querySelector("#tip"), document.activeElement.closest("label")].map((one) => one.getBoundingClientRect().toJSON()));
+    assert.ok(tip.left < control.right && tip.right > control.left && Math.abs(tip.top - control.bottom) < 20, `${key}: the tooltip is at ${tip.left},${tip.top}, its control at ${control.left},${control.top}`);
+  }
   await tab.keyboard.press("Escape");
   assert.ok(await tab.locator("#tip").isHidden());
+  // Chosen with the mouse, then Cmd+Tab to another window and back.
+  await tab.locator(".seg label").first().click();
+  await tab.mouse.move(900, 600);
+  await tab.waitForTimeout(250);
+  await tab.keyboard.press("Meta");
+  await tab.evaluate(() => { const one = document.activeElement; one.blur(); one.focus(); });
+  assert.ok(await tab.locator("#tip").isHidden(), "a tooltip opens on coming back to the window");
 });
 
 test("on a phone, menus are big enough to tap, do not make an iPhone zoom in, and the chosen tab is in full view", async () => {

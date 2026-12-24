@@ -101,7 +101,7 @@ npm test
 npm run test:stack                                      # needs Docker
 npm run test:backing                                    # needs Docker, and about 3 GB of images
 npx playwright install ffmpeg && npm run test:browser   # needs Chrome
-npx playwright install webkit && BROWSER=webkit node --test tests/test_page.mjs   # Safari's engine; or firefox
+npx playwright install webkit firefox && PAGE_BROWSER=webkit node --test tests/test_page.mjs   # Safari's engine; or firefox
 claude plugin validate .
 ```
 
