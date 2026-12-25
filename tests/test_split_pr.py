@@ -271,6 +271,93 @@ class Split(unittest.TestCase):
                 code, text = self.call("check", self.out)
                 self.assertEqual(code, expected, text)
 
+    def test_the_head_is_a_branch_only_when_it_names_one(self):
+        self.git("checkout", "-q", "--detach")  # So that HEAD is no help.
+        self.git("update-ref", "refs/remotes/origin/HEAD", "feature")
+        self.git("tag", "v1", "feature")
+        sha, parent = self.git("rev-parse", "feature"), self.git("rev-parse", "feature~1")
+        for n, (name, head_name, ref) in enumerate((
+                ("feature", "feature", "refs/heads/feature"), ("heads/feature", "feature", "refs/heads/feature"), ("refs/heads/feature", "feature", "refs/heads/feature"),
+                ("feature~1", parent, ""), ("feature^", parent, ""), ("feature@{0}", sha, ""), ("v1", sha, ""), ("HEAD", sha, ""), ("origin/HEAD", sha, ""), (sha[:9], sha, ""))):
+            with self.subTest(name=name):
+                out = self.out + str(n)
+                code, text = self.call("start", f"refs/heads/main...{name}", "--out", out)
+                self.assertEqual(code, 0, text)
+                with open(os.path.join(out, "plan.json")) as handle:
+                    plan = json.load(handle)
+                self.assertEqual((plan["base_name"], plan["head_name"], plan["head_ref"]), ("main", head_name, ref))
+        self.git("tag", "feature", "feature~1")
+        self.assertIn("feature is both a branch and a tag here. For the branch, write refs/heads/feature", self.call("start", "main...feature", "--out", self.out)[1])
+
+    def test_a_branch_that_is_gone_is_mentioned(self):
+        self.start()
+        self.plan(*self.GOOD)
+        self.assertNotIn("renamed or deleted", self.call("make", self.out)[1])
+        self.git("branch", "-m", "feature", "renamed")
+        code, text = self.call("check", self.out)
+        self.assertEqual(code, 0, text)
+        self.assertIn("the branch feature was renamed or deleted", text)
+
+    def test_a_part_that_is_being_rebased_or_bisected_stays(self):
+        self.start()
+        self.plan(*self.GOOD)
+        self.assertEqual(self.call("make", self.out)[0], 0)
+        other = os.path.join(os.path.dirname(self.repo), "other")
+        self.git("worktree", "add", "-q", other, "feature-part-2")
+        before = self.git("rev-parse", "feature-part-2")
+        rebase = ["git", "-C", other, "rebase", "-q", "--exec", "exit 1", "HEAD~1"]
+        self.assertNotEqual(subprocess.run(rebase, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode, 0)
+        for state in ("rebase", "bisect"):
+            with self.subTest(state=state):
+                self.assertNotIn("branch refs/heads/feature-part-2", self.git("worktree", "list", "--porcelain"))
+                code, text = self.call("make", self.out)
+                self.assertEqual(code, 1, text)
+                self.assertIn("feature-part-2 is checked out or being rebased", text)
+                self.assertEqual(self.git("rev-parse", "feature-part-2"), before)
+            if state == "rebase":
+                self.git("-C", other, "rebase", "--abort")
+                self.git("-C", other, "bisect", "start", "HEAD", "main")
+
+    def test_a_plan_with_a_wrong_type_is_refused(self):
+        self.start()
+        self.plan(*self.GOOD)
+        self.assertEqual(self.call("make", self.out)[0], 0)
+        path = os.path.join(self.out, "plan.json")
+        with open(path) as handle:
+            good = json.load(handle)
+        first, *others = good["parts"]
+        for change, words in (
+                ({"parts": [{**first, "run": ["true", "exit 1"]}, *others]}, "`run` of part 1 must be one text"), ({"parts": [{**first, "run": 5}, *others]}, "`run` of part 1"),
+                ({"trailers": "Co-Authored-By: X <x@example.invalid>"}, "`trailers` must be a list of texts"), ({"by_line": "app.txt"}, "`by_line` must be a list of texts"),
+                ({"trailers": [1]}, "`trailers` must be"), ({"parts": 5}, "`parts` must be a list"), ({"name": None}, "is not a plan that start wrote")):
+            with open(path, "w") as handle:
+                json.dump({**good, **change}, handle)
+            for command in (["start", "main...feature", "--out", self.out], ["make", self.out], ["check", self.out, "--run", "exit 0"]):
+                with self.subTest(change=change, command=command[0]):
+                    code, text = self.call(*command)
+                    self.assertEqual(code, 1, text)
+                    self.assertIn(words, text)
+        with open(path, "w") as handle:
+            json.dump({**good, "parts": [{**first, "files": [{"path": ["app.txt"]}, 7]}, *others]}, handle)
+        self.assertIn("part 1: ['app.txt'] is not a changed file\n  part 1: 7 is not a changed file", self.call("make", self.out)[1])
+
+    def test_a_plan_can_be_used_after_its_folder_is_gone(self):
+        other, here = os.path.join(os.path.dirname(self.repo), "other"), self.repo
+        self.git("worktree", "add", "-q", "--detach", other)
+        self.repo = other
+        self.start()
+        self.plan(*self.GOOD)
+        self.assertEqual(self.call("make", self.out)[0], 0)
+        self.repo = here
+        self.assertIn("holds the plan for feature in " + other, self.call("start", "main...feature", "--out", self.out)[1])
+        self.git("worktree", "remove", other)
+        code, text = self.call("check", self.out)
+        self.assertEqual(code, 1)
+        self.assertIn(f"{other} is not there any more. Run start again where the repository is now, with --out {self.out}", text)
+        self.start()
+        code, text = self.call("check", self.out)
+        self.assertEqual(code, 0, text)
+
     def test_names_of_parts_are_safe_in_a_shell(self):
         for branch, name in (("fix$(id);x/ünï_1.2", "fix-id-x/ünï_1.2"), ("$", "split-" + self.git("rev-parse", "feature")[:7])):
             self.git("checkout", "-qb", branch, "feature")
@@ -305,6 +392,9 @@ class Split(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("feature-part-2 already exists and holds commits this did not make", text)
         self.assertNotIn("the plan fits", text)
+        self.git("branch", "-D", "feature-part-2")
+        self.assertNotIn("replaced", self.call("make", self.out)[1])
+        self.assertIn("feature-part-2: is there from the last time. It would be replaced", self.call("make", self.out, "--dry-run")[1])
 
     def test_check_asks_for_make_when_the_plan_has_changed(self):
         self.start()
@@ -461,6 +551,7 @@ class Split(unittest.TestCase):
             self.assertEqual(code, 1)
             self.assertIn(words, text)
         self.assertIn("has other files in it", self.call("start", "main...feature", "--out", self.repo)[1])
+        self.assertIn("split_pr: ", self.call("start", "main...feature", "--out", os.path.join(self.repo, "app.txt"))[1])
 
 
 if __name__ == "__main__":

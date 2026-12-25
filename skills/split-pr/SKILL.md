@@ -55,7 +55,7 @@ It prints the changed files, the command that shows the whole change, and a fold
 ]
 ```
 
-A path takes everything that changed in that file, and one ending in `/` everything under that folder. `hunks` takes numbers and ranges. `title` becomes the commit and pull request title, so follow the project's style. `why` tells a reviewer who knows nothing about the rest what this part is for. If added lines that belong to different parts stand side by side, put the file's path in `by_line` and run `start` again: each added line then has its own number, so the numbers change. This divides only text that was added without replacing anything. If your commits must carry a line, such as `Co-Authored-By: ...`, put it in `trailers`. The original authors are kept anyway.
+A path takes everything that changed in that file, and one ending in `/` everything under that folder. `hunks` takes numbers and ranges. `title` becomes the commit and pull request title, so follow the project's style. `why` tells a reviewer who knows nothing about the rest what this part is for. If added lines that belong to different parts stand side by side, put the file's path in the list `by_line` and run `start` again: each added line then has its own number, so the numbers change. This divides only text that was added without replacing anything. If your commits must carry a line, add it to the list: `"trailers": ["Co-Authored-By: ..."]`. The original authors are kept anyway.
 
 ```bash
 python3 <skill-dir>/scripts/split_pr.py make <folder> --dry-run
@@ -77,7 +77,7 @@ The branches are called `<branch>-part-1` and so on; change `name` in `plan.json
 python3 <skill-dir>/scripts/split_pr.py check <folder> --run "npm ci && npm run lint && npm run build && npm test"
 ```
 
-It runs on the code before the change and then on every part. Tests of later parts are not there yet: where the command does not fit, give the part its own, `"run": "..."` in `plan.json`. If the user has rules about which tests to run locally, follow them, and leave the rest to CI. If a part fails and the code before the change did not, read its log and change the plan (rule 1), then `make` and `check` again. A pass proves only what the command ran, so note the parts whose new code it did not touch, and read each diff once: is anything unused, or half switched on?
+It runs on the code before the change and then on every part. Tests of later parts are not there yet: where the command does not fit, give the part its own in `plan.json`, as one text: `"run": "npm ci && npm test"`. If the user has rules about which tests to run locally, follow them, and leave the rest to CI. If a part fails and the code before the change did not, read its log and change the plan (rule 1), then `make` and `check` again. A pass proves only what the command ran, so note the parts whose new code it did not touch, and read each diff once: is anything unused, or half switched on?
 
 **7. Hand over.** In under 150 words: the branches in order with one line each, that the last equals the original, what you ran on each part, and what no test touched. Then ask whether to open the pull requests.
 

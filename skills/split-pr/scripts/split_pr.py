@@ -10,6 +10,7 @@ files you have open and the index are never touched, and nothing is pushed.
 """
 
 import argparse
+import glob
 import json
 import os
 import re
@@ -72,6 +73,25 @@ def write_json(path, data):
     with open(path, "w", encoding="utf-8") as handle:
         json.dump(data, handle, indent=2)
         handle.write("\n")
+
+
+def read_plan(folder):
+    """The plan, or None. People and agents write in it, so a wrong type gets a message here. `assign` checks what the parts hold."""
+    path = os.path.join(folder, "plan.json")
+    plan = read_json(path)
+    if plan is None:
+        return None
+    if not isinstance(plan, dict) or not all(isinstance(plan.get(key), str) for key in ("repo", "base", "head", "base_name", "head_name", "url", "name")):
+        raise Problem(f"{path} is not a plan that start wrote, or a line of it is missing. Move it away and run start again")
+    for key in ("by_line", "trailers"):
+        if not isinstance(plan.get(key) or [], list) or not all(isinstance(one, str) for one in plan.get(key) or []):
+            raise Problem(f'{path}: `{key}` must be a list of texts, such as ["..."]')
+    if not isinstance(plan.get("parts"), list):
+        raise Problem(f"{path}: `parts` must be a list")
+    for n, part in enumerate(plan["parts"], 1):
+        if isinstance(part, dict) and not isinstance(part.get("run", ""), str):
+            raise Problem(f'{path}: `run` of part {n} must be one text, such as "npm ci && npm test"')
+    return plan
 
 
 # ---------- the change, cut into pieces ----------
@@ -141,6 +161,14 @@ def assemble(item, chosen):
 
 # ---------- start ----------
 
+def branch_of(name):
+    """The full name of the branch that a name stands for, such as refs/heads/login, or "" for a tag, a commit or login~1."""
+    if find("refs/heads/" + name) and find("refs/tags/" + name):
+        raise Problem(f"{name} is both a branch and a tag here. For the branch, write refs/heads/{name}")
+    full = git("rev-parse", "--symbolic-full-name", name)
+    return full if re.match(r"refs/(heads|remotes)/", full) and not full.endswith("/HEAD") else ""
+
+
 def find_change(target, base_name=None):
     """-> base and head commits, their names, and a link to the pull request if it is one"""
     link = re.match(r"https?://[^/]+/[^/]+/[^/]+/pull/\d+(?=$|[/?#])", target)  # What follows is only a tab or a place on the page.
@@ -148,11 +176,10 @@ def find_change(target, base_name=None):
     if match:
         base_name, head_name = match.groups()
         base, head, url = commit(base_name), commit(head_name), ""
-        if head_name in ("HEAD", "@"):
-            head_name = git("rev-parse", "--abbrev-ref", "HEAD")
-        head_ref = next((ref for ref in ("refs/heads/" + head_name, "refs/remotes/" + head_name) if find(ref)), "")
-        if not head_ref:  # HEAD~1 or a commit. Two branches could share such a name, so use the commit.
-            head_name = head
+        base_ref, head_ref = branch_of(base_name), branch_of(head_name)
+        base_name = re.sub(r"^refs/(heads|remotes)/", "", base_ref or base_name)
+        # Without a branch it is HEAD~1 or a commit. Two branches could share such a name, so use the commit.
+        head_name = re.sub(r"^refs/(heads|remotes)/", "", head_ref or head)
         remote = find(f"refs/remotes/origin/{base_name}")
         ours, theirs = git("merge-base", base, head), remote and git("merge-base", remote, head)
         if remote and ours != theirs and git("merge-base", ours, theirs) == ours:
@@ -185,8 +212,9 @@ def start(args):
     folder = out or os.path.join(os.path.expanduser("~"), ".cache", "pr-slices", "split-" + re.sub(r"[^\w.-]+", "-", f"{os.path.basename(os.getcwd())}-{name}"))
     if os.path.isdir(folder) and os.listdir(folder) and not os.path.exists(os.path.join(folder, MARKER)):
         raise Problem(f"{folder} has other files in it; give --out an empty or new folder")
-    before = read_json(os.path.join(folder, "plan.json")) or {}
-    if before and ((before["repo"], before["head_name"]) != (os.getcwd(), plan["head_name"]) or before["url"] and plan["url"] and before["url"] != plan["url"]):
+    before = read_plan(folder) or {}
+    moved_here = before and not os.path.isdir(before["repo"])  # The clone was moved, or start ran in a worktree that is gone.
+    if before and (before["repo"] != os.getcwd() and not moved_here or before["head_name"] != plan["head_name"] or before["url"] and plan["url"] and before["url"] != plan["url"]):
         raise Problem(f"{folder} holds the plan for {before['url'] or before['head_name']} in {before['repo']}. Give --out another folder")
     files = read_change(plan["base"], plan["head"], before.get("by_line") or [])
     if not files:
@@ -245,7 +273,7 @@ def assign(plan, files):
         for entry in part["files"]:
             path, wanted = (entry.get("path"), entry.get("hunks")) if isinstance(entry, dict) else (entry, None)
             inside = [one for one in files if isinstance(path, str) and path.endswith("/") and one.startswith(path)]
-            if path not in files and not inside:
+            if not inside and (not isinstance(path, str) or path not in files):
                 errors.append(f"part {n}: {path!r} is not a changed file")
                 continue
             for one in inside or [path]:
@@ -308,14 +336,28 @@ def build_trees(plan, files, taken, index):
 
 
 def branches_in_use():
-    return {line[len("branch refs/heads/"):] for line in git("worktree", "list", "--porcelain").splitlines() if line.startswith("branch ")}
+    """Checked out in any worktree, or in the middle of a rebase or bisect there: git then lists the worktree without its branch."""
+    used = {line[len("branch refs/heads/"):] for line in git("worktree", "list", "--porcelain").splitlines() if line.startswith("branch ")}
+    shared = git("rev-parse", "--git-common-dir")
+    for place in [shared, *glob.glob(os.path.join(glob.escape(shared), "worktrees", "*"))]:
+        for name in ("rebase-merge/head-name", "rebase-merge/update-refs", "rebase-apply/head-name", "BISECT_START"):
+            try:
+                with open(os.path.join(place, name), "rb") as handle:
+                    used.update(re.sub(r"^refs/heads/", "", line) for line in os.fsdecode(handle.read()).splitlines())
+            except FileNotFoundError:
+                pass
+    return used
 
 
 def load(folder):
-    plan = read_json(os.path.join(folder, "plan.json"))
+    plan = read_plan(folder)
     if not plan:
         raise Problem(f"{folder} has no plan.json: run start first")
+    if not os.path.isdir(plan["repo"]):
+        raise Problem(f"{plan['repo']} is not there any more. Run start again where the repository is now, with --out {folder}")
     os.chdir(plan["repo"])
+    if plan.get("head_ref") and not plan["url"] and not find(plan["head_ref"]):
+        print(f"note: the branch {plan['head_name']} was renamed or deleted, so commits added to it since this plan cannot be noticed")
     if has_newer_commits(plan):
         print(f"note: {plan['head_name']} has changed since this plan. Run start again to include that")
     return plan
@@ -364,7 +406,9 @@ def make(args):
         if now and now != made.get(name):
             raise Problem(f"the branch {name} already exists and holds commits this did not make. Change `name` in plan.json, or remove the branch yourself")
         if now and name in busy:
-            raise Problem(f"the branch {name} is checked out: switch to another one first")
+            raise Problem(f"the branch {name} is checked out or being rebased, here or in another worktree: finish that or switch to another branch first")
+        if now and name in names and args.dry_run:
+            print(f"{name}: is there from the last time. It would be replaced")
     if args.dry_run:
         print("the plan fits: these parts add up to the original. No branch was made")
         return
@@ -476,7 +520,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         return args.go(args) or 0
-    except Problem as error:
+    except (Problem, OSError) as error:
         print(f"split_pr: {error}", file=sys.stderr)
         return 1
 
