@@ -143,30 +143,34 @@ def assemble(item, chosen):
 
 def find_change(target, base_name=None):
     """-> base and head commits, their names, and a link to the pull request if it is one"""
-    match = re.fullmatch(r"([^\s-][^\s]*?)\.{2,3}([^\s.-][^\s]*)", target)
+    link = re.match(r"https?://[^/]+/[^/]+/[^/]+/pull/\d+(?=$|[/?#])", target)  # What follows is only a tab or a place on the page.
+    match = not link and re.fullmatch(r"([^\s-][^\s]*?)\.{2,3}([^\s.-][^\s]*)", target)
     if match:
         base_name, head_name = match.groups()
         base, head, url = commit(base_name), commit(head_name), ""
-        if head_name == "HEAD":  # The branch it stands for, or the commit. Otherwise every branch would share one name.
-            branch = git("rev-parse", "--abbrev-ref", "HEAD")
-            head_name = head if branch == "HEAD" else branch
+        if head_name in ("HEAD", "@"):
+            head_name = git("rev-parse", "--abbrev-ref", "HEAD")
+        head_ref = next((ref for ref in ("refs/heads/" + head_name, "refs/remotes/" + head_name) if find(ref)), "")
+        if not head_ref:  # HEAD~1 or a commit. Two branches could share such a name, so use the commit.
+            head_name = head
         remote = find(f"refs/remotes/origin/{base_name}")
         ours, theirs = git("merge-base", base, head), remote and git("merge-base", remote, head)
         if remote and ours != theirs and git("merge-base", ours, theirs) == ours:
             raise Problem(f"your local {base_name} is behind the one this branch started from, so other people's changes would be split too. "
                           f"Use origin/{base_name}...{head_name}")
-    elif re.fullmatch(r"#?\d+|https?://[^/]+/[^/]+/[^/]+/pull/\d+/?", target):
-        pr = json.loads(run(["gh", "pr", "view", target.strip("#/"), "--json", "url,baseRefName,headRefName,headRefOid"]))
+    elif link or re.fullmatch(r"#?\d+", target):
+        pr = json.loads(run(["gh", "pr", "view", link.group(0) if link else target.strip("#"), "--json", "url,baseRefName,headRefName,headRefOid"]))
         host, repo, number = re.match(r"https?://([^/]+)/([^/]+/[^/]+)/pull/(\d+)", pr["url"]).groups()
         run(["git", "-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential", "fetch", "-q", "--no-tags",
              f"https://{host}/{repo}.git", f"refs/heads/{pr['baseRefName']}", f"refs/pull/{number}/head"])
         with open(git("rev-parse", "--git-path", "FETCH_HEAD"), encoding="utf-8") as handle:
             base = handle.readline().split()[0]
         head, base_name, head_name, url = pr["headRefOid"], pr["baseRefName"], pr["headRefName"], pr["url"]
+        head_ref = "refs/heads/" + head_name
     else:
         raise Problem(f"cannot read {target!r}: give a PR URL, a PR number, or base...head")
     return {"base": git("merge-base", base, head), "head": commit(head), "base_name": re.sub(r"^origin/", "", base_name),
-            "head_name": re.sub(r"^origin/", "", head_name), "url": url}
+            "head_name": re.sub(r"^origin/", "", head_name), "head_ref": head_ref, "url": url}
 
 
 def start(args):
@@ -268,7 +272,7 @@ def assign(plan, files):
     for path in files:
         for end in (at for at, letter in enumerate(path) if letter == "/" and path[:at] in files):
             gone, new = sorted((path, path[:end]), key=lambda one: files[one]["status"] != "D")
-            if first.get(new, 0) < first.get(gone, 0) and files[gone]["status"] == "D":
+            if files[gone]["status"] == "D" and new in first and first[new] < first.get(gone, 0):
                 errors.append(f"part {first[new]}: {new} cannot be there before {gone} is deleted, in part {first[gone]}. Put both in one part")
     if errors:
         raise Problem("the plan does not fit the change:\n  " + "\n  ".join(errors))
@@ -318,15 +322,16 @@ def load(folder):
 
 
 def has_newer_commits(plan):
-    """Whether the original branch went on after the plan was made. The branch of that name here may only be behind. For a
-    pull request it may also be another one (a fork's main), so there it has to contain the planned commit."""
-    now, head = find("refs/heads/" + plan["head_name"]), plan["head"]
+    """Whether the original branch went on after the plan was made. It may also only be behind. For a pull request, the
+    branch of that name here may be another one (a fork's main), so there it has to contain the planned commit."""
+    now, head = find(plan.get("head_ref", "")), plan["head"]
     return bool(now) and git("rev-list", "--count", f"{head}..{now}") != "0" and (not plan["url"] or git("rev-list", "--count", f"{now}..{head}") == "0")
 
 
 def made_from(plan):
     """What the branches depend on. A part's command is not in it, so it can be changed without making them again."""
-    return [plan["head"], plan["name"], plan.get("by_line"), plan.get("trailers"), [{key: part[key] for key in part if key != "run"} for part in plan["parts"]]]
+    return [plan["head"], plan["name"], plan.get("by_line"), plan.get("trailers"),
+            [{key: part[key] for key in part if key != "run"} if isinstance(part, dict) else part for part in plan["parts"]]]
 
 
 def make(args):
@@ -354,15 +359,15 @@ def make(args):
             del left_over[name]
         elif args.dry_run:
             print(f"{name}: from an earlier plan. It would be deleted")
-    if args.dry_run:
-        print("the plan fits: these parts add up to the original. No branch was made")
-        return
     for name in [*names, *left_over]:
         now = find("refs/heads/" + name)
         if now and now != made.get(name):
             raise Problem(f"the branch {name} already exists and holds commits this did not make. Change `name` in plan.json, or remove the branch yourself")
         if now and name in busy:
             raise Problem(f"the branch {name} is checked out: switch to another one first")
+    if args.dry_run:
+        print("the plan fits: these parts add up to the original. No branch was made")
+        return
 
     author, others = credits(plan["base"], plan["head"])
     who = dict(zip(("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL"), re.fullmatch(r"(.*) <(.*)>", author).groups()))

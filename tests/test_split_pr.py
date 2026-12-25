@@ -297,6 +297,15 @@ class Split(unittest.TestCase):
         self.assertEqual(self.git("branch", "--format=%(refname:short)").splitlines(), ["feature", "feature-part-1", "main", "smaller-part-1", "smaller-part-2", "smaller-part-3"])
         self.assertEqual(self.git("log", "-1", "--format=%s", "feature-part-1"), "a fix after review")
 
+    def test_the_dry_run_finds_branches_that_are_in_the_way(self):
+        self.start()
+        self.plan(*self.GOOD)
+        self.git("branch", "feature-part-2", "main")
+        code, text = self.call("make", self.out, "--dry-run")
+        self.assertEqual(code, 1)
+        self.assertIn("feature-part-2 already exists and holds commits this did not make", text)
+        self.assertNotIn("the plan fits", text)
+
     def test_check_asks_for_make_when_the_plan_has_changed(self):
         self.start()
         self.plan(*self.GOOD)
@@ -305,6 +314,12 @@ class Split(unittest.TestCase):
         code, text = self.call("check", self.out)
         self.assertEqual(code, 1)
         self.assertIn("plan.json has changed since the branches were made: run make again", text)
+        with open(os.path.join(self.out, "plan.json"), "r+") as handle:
+            plan = json.load(handle)
+            handle.seek(0)
+            handle.truncate()
+            json.dump({**plan, "parts": ["not a part"]}, handle)
+        self.assertIn("run make again", self.call("check", self.out)[1])
 
     def test_a_file_that_becomes_a_folder_stays_in_one_part(self):
         self.git("checkout", "-qb", "folders", "main")
@@ -314,6 +329,8 @@ class Split(unittest.TestCase):
         self.start("main...folders")
         self.plan(["gone.txt/in"], ["gone.txt"])
         self.assertIn("part 1: gone.txt/in cannot be there before gone.txt is deleted, in part 2", self.call("make", self.out)[1])
+        self.plan(["gone.txt"], [])
+        self.assertIn("gone.txt/in: not in any part", self.call("make", self.out)[1])
         self.git("checkout", "-qb", "back")
         shutil.rmtree(os.path.join(self.repo, "gone.txt"))
         self.put("gone.txt", "a file again\n")
@@ -369,6 +386,38 @@ class Split(unittest.TestCase):
         self.assertIn("=== app.txt hunk 1: line 1  \n-line 1\n=== app.txt hunk 2: line 9", pieces)
         self.assertIn("-line 40\n+line 40\n\\ No newline at end of file\n", pieces)
 
+    def test_a_range_is_compared_with_the_branch_it_named(self):
+        self.git("update-ref", "refs/remotes/origin/feature", "feature")
+        self.git("commit", "-q", "--amend", "-m", "before a rebase")
+        self.start("main...origin/feature")
+        self.plan(*self.GOOD)
+        self.call("make", self.out)
+        code, text = self.call("check", self.out)
+        self.assertEqual(code, 0, text)
+        self.assertNotIn("has changed", text)
+        self.put("late.txt", "x")
+        self.save("a late fix")
+        self.git("update-ref", "refs/remotes/origin/feature", "feature")
+        self.assertIn("feature has newer commits", self.call("check", self.out)[1])
+
+    def test_a_link_to_any_tab_of_a_pull_request(self):
+        """With a stand-in for gh, and this repository in place of the one on GitHub."""
+        bin_folder = os.path.join(os.path.dirname(self.repo), "bin")
+        os.makedirs(bin_folder)
+        pr = {"url": "https://example.invalid/a/b/pull/7", "baseRefName": "main", "headRefName": "feature", "headRefOid": self.git("rev-parse", "feature")}
+        with open(os.path.join(bin_folder, "gh"), "w") as handle:
+            handle.write(f"#!/bin/sh\n[ \"$3\" = {pr['url']} ] || [ \"$3\" = 7 ] || exit 1\ncat <<'END'\n{json.dumps(pr)}\nEND\n")
+        os.chmod(os.path.join(bin_folder, "gh"), 0o755)
+        self.git("update-ref", "refs/pull/7/head", "feature")
+        self.git("config", f"url.file://{self.repo}.insteadOf", "https://example.invalid/a/b.git")
+        before = os.environ["PATH"]
+        self.addCleanup(os.environ.__setitem__, "PATH", before)
+        os.environ["PATH"] = bin_folder + os.pathsep + before
+        for target in ("7", "#7", *(pr["url"] + end for end in ("", "/", "/files", "/files/1234567..89abcde", "#discussion_r1", "?w=1"))):
+            with self.subTest(target=target):
+                self.assertIn("main...feature: 8 files, 2 commits", self.start(target))
+        self.assertIn("give a PR URL", self.call("start", pr["url"] + "x")[1])
+
     def test_two_branches_never_share_a_plan(self):
         self.start("main...HEAD")
         self.plan(*self.GOOD)
@@ -385,6 +434,9 @@ class Split(unittest.TestCase):
         self.assertEqual(self.call("start", "main...HEAD", "--out", self.out + "2")[0], 0)
         with open(os.path.join(self.out + "2", "plan.json")) as handle:
             self.assertEqual(json.load(handle)["name"], "split-" + self.git("rev-parse", "other")[:7])
+        self.assertEqual(self.call("start", "main...HEAD~1", "--out", self.out + "3")[0], 0)
+        code, text = self.call("start", "main...HEAD~2", "--out", self.out + "3")
+        self.assertIn("holds the plan for " + self.git("rev-parse", "other~1"), text)
         self.git("branch", "-D", "other")
         self.assertEqual(self.git("for-each-ref", "--format=%(refname:short) %(objectname)", "refs/heads"), made)
 
