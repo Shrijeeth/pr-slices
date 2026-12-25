@@ -177,10 +177,10 @@ def find_change(target, base_name=None):
         base_name, head_name = match.groups()
         base, head, url = commit(base_name), commit(head_name), ""
         base_ref, head_ref = branch_of(base_name), branch_of(head_name)
-        base_name = re.sub(r"^refs/(heads|remotes)/", "", base_ref or base_name)
+        base_name = re.sub(r"^refs/(heads|remotes/[^/]+)/", "", base_ref or base_name)  # As the server calls it: a pull request is opened against it.
         # Without a branch it is HEAD~1 or a commit. Two branches could share such a name, so use the commit.
         head_name = re.sub(r"^refs/(heads|remotes)/", "", head_ref or head)
-        remote = find(f"refs/remotes/origin/{base_name}")
+        remote = not base_ref.startswith("refs/remotes/") and find(f"refs/remotes/origin/{base_name}")
         ours, theirs = git("merge-base", base, head), remote and git("merge-base", remote, head)
         if remote and ours != theirs and git("merge-base", ours, theirs) == ours:
             raise Problem(f"your local {base_name} is behind the one this branch started from, so other people's changes would be split too. "
@@ -196,7 +196,7 @@ def find_change(target, base_name=None):
         head_ref = "refs/heads/" + head_name
     else:
         raise Problem(f"cannot read {target!r}: give a PR URL, a PR number, or base...head")
-    return {"base": git("merge-base", base, head), "head": commit(head), "base_name": re.sub(r"^origin/", "", base_name),
+    return {"base": git("merge-base", base, head), "head": commit(head), "base_name": base_name,
             "head_name": re.sub(r"^origin/", "", head_name), "head_ref": head_ref, "url": url}
 
 

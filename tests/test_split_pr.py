@@ -289,6 +289,18 @@ class Split(unittest.TestCase):
         self.git("tag", "feature", "feature~1")
         self.assertIn("feature is both a branch and a tag here. For the branch, write refs/heads/feature", self.call("start", "main...feature", "--out", self.out)[1])
 
+    def test_the_base_is_named_as_on_the_server(self):
+        self.git("update-ref", "refs/remotes/upstream/release/1.2", "main")
+        self.git("update-ref", "refs/remotes/upstream/main", "main")
+        self.git("update-ref", "refs/remotes/origin/main", "feature~1")  # A fork's main can be ahead. Only a local main is compared with it.
+        for n, (base, name) in enumerate((("upstream/main", "main"), ("upstream/release/1.2", "release/1.2"), ("origin/main", "main"), ("refs/remotes/upstream/main", "main"))):
+            with self.subTest(base=base):
+                code, text = self.call("start", f"{base}...feature", "--out", self.out + str(n))
+                self.assertEqual(code, 0, text)
+                with open(os.path.join(self.out + str(n), "plan.json")) as handle:
+                    self.assertEqual(json.load(handle)["base_name"], name)
+        self.assertIn("your local main is behind", self.call("start", "main...feature", "--out", self.out)[1])
+
     def test_a_branch_that_is_gone_is_mentioned(self):
         self.start()
         self.plan(*self.GOOD)
