@@ -170,12 +170,15 @@ def find_change(target, base_name=None):
 
 
 def start(args):
+    out = args.out and os.path.abspath(args.out)
     os.chdir(git("rev-parse", "--show-toplevel"))
     plan = find_change(args.target)
     if git("status", "--porcelain"):
         print("note: uncommitted changes are not part of this")
     name = f"split-{plan['head'][:7]}" if commit(plan["head"]).startswith(plan["head_name"]) else plan["head_name"]
-    folder = args.out or os.path.join(os.path.expanduser("~"), ".cache", "pr-slices", "split-" + re.sub(r"[^\w.-]+", "-", f"{os.path.basename(os.getcwd())}-{name}"))
+    # Somebody else may have chosen the branch's name, and the names of the parts end up in shell commands.
+    name = re.sub(r"[^\w./-]+", "-", name).strip("-") or f"split-{plan['head'][:7]}"
+    folder = out or os.path.join(os.path.expanduser("~"), ".cache", "pr-slices", "split-" + re.sub(r"[^\w.-]+", "-", f"{os.path.basename(os.getcwd())}-{name}"))
     if os.path.isdir(folder) and os.listdir(folder) and not os.path.exists(os.path.join(folder, MARKER)):
         raise Problem(f"{folder} has other files in it; give --out an empty or new folder")
     before = read_json(os.path.join(folder, "plan.json")) or {}
@@ -186,6 +189,11 @@ def start(args):
         raise Problem("there is no change to split. If this is a pull request, it may be merged already")
     os.makedirs(folder, exist_ok=True)
     open(os.path.join(folder, MARKER), "w").close()
+    for path in before.get("by_line") or []:
+        if path not in files:
+            print(f"note: by_line has {path!r}, which is not a changed file")
+        elif all(hunk["gone"] for hunk in files[path]["hunks"]):
+            print(f"note: by_line divides nothing in {path}, because its added lines replace others or it can only be taken whole")
     if before.get("parts") and before["head"] != plan["head"]:
         print("note: the branch has changed since the plan was made. Its parts are kept, but hunk numbers may have moved: check them")
     write_json(os.path.join(folder, "plan.json"), {**plan, "repo": os.getcwd(), "name": before.get("name") or name,
@@ -193,14 +201,11 @@ def start(args):
     with open(os.path.join(folder, "pieces.diff"), "wb") as handle:
         for path, item in files.items():
             for number, hunk in enumerate(item["hunks"], 1):
-                title = os.fsencode(f"=== {path} hunk {number}: line {hunk['new'] + 1}  ") + hunk["where"].encode()
+                title = os.fsencode(f"=== {path} hunk {number}: line {hunk['new'] + (1 if hunk['come'] else 2)}  ") + hunk["where"].encode()
                 gone, come = item["old_lines"][hunk["old"]:hunk["old"] + hunk["gone"]], item["lines"][hunk["new"]:hunk["new"] + hunk["come"]]
-                handle.writelines([title, b"\n", *(sign + line.rstrip(b"\n") + b"\n" for sign, some in ((b"-", gone), (b"+", come)) for line in some)])
-    moved = {}
-    for line in git("diff-tree", "-r", "-M", "--diff-filter=R", "--name-status", "-z", plan["base"], plan["head"]).split("\0R"):
-        parts = line.strip("\0").split("\0")
-        if len(parts) == 3:
-            moved[parts[2]] = parts[1]
+                handle.writelines([title, b"\n", *(sign + line + (b"" if line.endswith(b"\n") else b"\n\\ No newline at end of file\n") for sign, some in ((b"-", gone), (b"+", come)) for line in some)])
+    renames = git("diff-tree", "-r", "-M", "--diff-filter=R", "--name-status", "-z", plan["base"], plan["head"]).split("\0")
+    moved = dict(zip(renames[2::3], renames[1::3]))  # Three fields each: R100, the old path, the new one.
     print(f"{plan['base_name']}...{plan['head_name']}: {len(files)} files, {git('rev-list', '--count', plan['base'] + '..' + plan['head'])} commits")
     for path, item in files.items():
         kind = {"A": "new", "D": "deleted", "M": "changed", "T": "type changed"}[item["status"]]
@@ -256,6 +261,15 @@ def assign(plan, files):
         left = [number for number in range(1, len(item["hunks"]) + 1) or [0] if (path, number) not in owner]
         if left:
             errors.append(f"{path}{' hunks ' + ', '.join(map(str, left)) if left != [0] else ''}: not in any part")
+    # Where a file becomes a folder, or the other way round, git drops the old one as soon as the new one is added.
+    first = {}
+    for (path, _), n in owner.items():
+        first[path] = min(n, first.get(path, n))
+    for path in files:
+        for end in (at for at, letter in enumerate(path) if letter == "/" and path[:at] in files):
+            gone, new = sorted((path, path[:end]), key=lambda one: files[one]["status"] != "D")
+            if first.get(new, 0) < first.get(gone, 0) and files[gone]["status"] == "D":
+                errors.append(f"part {first[new]}: {new} cannot be there before {gone} is deleted, in part {first[gone]}. Put both in one part")
     if errors:
         raise Problem("the plan does not fit the change:\n  " + "\n  ".join(errors))
     return taken
@@ -263,9 +277,9 @@ def assign(plan, files):
 
 def credits(base, head):
     """The main author, and everyone else who must stay named: other authors and existing co-authors."""
-    authors = Counter(git("log", "--no-merges", "--format=%an <%ae>", f"{base}..{head}").splitlines())
-    helpers = git("log", "--format=%(trailers:key=Co-authored-by,valueonly,unfold)", f"{base}..{head}").splitlines()
-    main = authors.most_common(1)[0][0] if authors else git("log", "-1", "--format=%an <%ae>", head)
+    authors = Counter(git("log", "--no-show-signature", "--no-merges", "--format=%an <%ae>", f"{base}..{head}").splitlines())
+    helpers = git("log", "--no-show-signature", "--format=%(trailers:key=Co-authored-by,valueonly,unfold)", f"{base}..{head}").splitlines()
+    main = authors.most_common(1)[0][0] if authors else git("log", "--no-show-signature", "-1", "--format=%an <%ae>", head)
     return main, [one for one in dict.fromkeys([*authors, *filter(None, helpers)]) if one != main]
 
 
@@ -273,7 +287,7 @@ def build_trees(plan, files, taken, index):
     """Yields the tree after each part."""
     env, nothing, have = {"GIT_INDEX_FILE": index}, "0" * len(plan["base"]), {}
     git("read-tree", plan["base"], env=env)
-    for n, part in enumerate(taken, 1):
+    for part in taken:
         remove, add = [], []
         for path, chosen in part.items():
             item = files[path]
@@ -285,10 +299,7 @@ def build_trees(plan, files, taken, index):
             if len(have[path]) < len(item["hunks"]):
                 sha = git("hash-object", "-w", "--stdin", stdin=assemble(item, have[path]))
             add.append(f"{item['mode']} {sha}\t{path}")
-        try:
-            git("update-index", "-z", "--index-info", env=env, stdin=os.fsencode("".join(entry + "\0" for entry in remove + add)))
-        except Problem as error:
-            raise Problem(f"part {n} does not fit on the ones before it, usually because a file and a folder share a name: {error}")
+        git("update-index", "-z", "--index-info", env=env, stdin=os.fsencode("".join(entry + "\0" for entry in remove + add)))
         yield git("write-tree", env=env)
 
 
@@ -301,17 +312,21 @@ def load(folder):
     if not plan:
         raise Problem(f"{folder} has no plan.json: run start first")
     os.chdir(plan["repo"])
-    now = find("refs/heads/" + plan["head_name"])
-    if now and now != plan["head"]:
+    if has_newer_commits(plan):
         print(f"note: {plan['head_name']} has changed since this plan. Run start again to include that")
     return plan
 
 
 def has_newer_commits(plan):
-    """Whether the original branch went on after the plan was made. For a pull request, the branch of that name here may
-    be behind, or be another one (a fork's main), so only one that contains the planned commit counts."""
-    now = find("refs/heads/" + plan["head_name"])
-    return bool(now) and now != plan["head"] and (not plan["url"] or git("rev-list", "--count", f"{now}..{plan['head']}") == "0")
+    """Whether the original branch went on after the plan was made. The branch of that name here may only be behind. For a
+    pull request it may also be another one (a fork's main), so there it has to contain the planned commit."""
+    now, head = find("refs/heads/" + plan["head_name"]), plan["head"]
+    return bool(now) and git("rev-list", "--count", f"{head}..{now}") != "0" and (not plan["url"] or git("rev-list", "--count", f"{now}..{head}") == "0")
+
+
+def made_from(plan):
+    """What the branches depend on. A part's command is not in it, so it can be changed without making them again."""
+    return [plan["head"], plan["name"], plan.get("by_line"), plan.get("trailers"), [{key: part[key] for key in part if key != "run"} for part in plan["parts"]]]
 
 
 def make(args):
@@ -331,11 +346,18 @@ def make(args):
     git("check-ref-format", "--branch", names[0])
     for name, part, below, tree in zip(names, plan["parts"], [plan["base"], *trees], trees):
         print(f"{name}: {part['title'].strip()}\n  {git('diff', '--shortstat', '--no-renames', below, tree)}")
+    made, busy, updates = (read_json(os.path.join(folder, "made.json")) or {}).get("branches", {}), branches_in_use(), []
+    left_over = {name: sha for name, sha in made.items() if name not in names and find("refs/heads/" + name)}  # From a plan with more parts, or another name.
+    for name, sha in list(left_over.items()):
+        if find("refs/heads/" + name) != sha:
+            print(f"{name}: from an earlier plan. It stays, because it holds commits this did not make")
+            del left_over[name]
+        elif args.dry_run:
+            print(f"{name}: from an earlier plan. It would be deleted")
     if args.dry_run:
         print("the plan fits: these parts add up to the original. No branch was made")
         return
-    made, busy, updates = read_json(os.path.join(folder, "made.json")) or {}, branches_in_use(), []
-    for name in dict.fromkeys([*names, *made]):
+    for name in [*names, *left_over]:
         now = find("refs/heads/" + name)
         if now and now != made.get(name):
             raise Problem(f"the branch {name} already exists and holds commits this did not make. Change `name` in plan.json, or remove the branch yourself")
@@ -351,14 +373,12 @@ def make(args):
         message = f"{part['title'].strip()}\n\n{part['why'].strip()}\n\nPart {n} of {total}, split from {source}.\n\n" + "\n".join(trailers.values())
         parent = new[names[n - 1]] = git("commit-tree", *sign, tree, "-p", parent, stdin=message.strip().encode() + b"\n", env=who)
     nothing = "0" * len(plan["base"])
-    for name in dict.fromkeys([*names, *made]):
-        old = find("refs/heads/" + name) or nothing
-        if name in new:
-            updates.append(f"update refs/heads/{name} {new[name]} {old}")
-        elif old != nothing:
-            updates.append(f"delete refs/heads/{name} {old}")  # Left over from a plan with more parts.
+    updates += [f"update refs/heads/{name} {new[name]} {find('refs/heads/' + name) or nothing}" for name in names]
+    updates += [f"delete refs/heads/{name} {sha}" for name, sha in left_over.items()]
     git("update-ref", "--stdin", stdin=("\n".join(updates) + "\n").encode())
-    write_json(os.path.join(folder, "made.json"), new)
+    for name in left_over:
+        print(f"{name}: from an earlier plan, now deleted")
+    write_json(os.path.join(folder, "made.json"), {"branches": new, "from": made_from(plan)})
 
     for n in range(1, total + 1):
         with open(os.path.join(folder, f"part-{n}.md"), "w", encoding="utf-8") as handle:
@@ -377,6 +397,9 @@ def check(args):
     made = read_json(os.path.join(folder, "made.json"))
     if not made:
         raise Problem("there are no branches yet: run make first")
+    if made.get("from") != made_from(plan):
+        raise Problem("plan.json has changed since the branches were made: run make again")
+    made = made["branches"]
     bad, below = False, plan["base"]
     for name in made:
         now = commit("refs/heads/" + name)

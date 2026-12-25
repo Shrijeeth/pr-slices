@@ -55,7 +55,7 @@ It prints the changed files, the command that shows the whole change, and a fold
 ]
 ```
 
-A path takes everything that changed in that file, and one ending in `/` everything under that folder. `hunks` takes numbers and ranges. `title` becomes the commit and pull request title, so follow the project's style. `why` tells a reviewer who knows nothing about the rest what this part is for. If added lines that belong to different parts stand side by side, put the file's path in `by_line` and run `start` again: each added line then has its own number, so the numbers change. If your commits must carry a line, such as `Co-Authored-By: ...`, put it in `trailers`. The original authors are kept anyway.
+A path takes everything that changed in that file, and one ending in `/` everything under that folder. `hunks` takes numbers and ranges. `title` becomes the commit and pull request title, so follow the project's style. `why` tells a reviewer who knows nothing about the rest what this part is for. If added lines that belong to different parts stand side by side, put the file's path in `by_line` and run `start` again: each added line then has its own number, so the numbers change. This divides only text that was added without replacing anything. If your commits must carry a line, such as `Co-Authored-By: ...`, put it in `trailers`. The original authors are kept anyway.
 
 ```bash
 python3 <skill-dir>/scripts/split_pr.py make <folder> --dry-run
@@ -69,7 +69,7 @@ This refuses a plan that loses or repeats a piece, and prints the size of each p
 python3 <skill-dir>/scripts/split_pr.py make <folder>
 ```
 
-The branches are called `<branch>-part-1` and so on; change `name` in `plan.json` for another prefix. The user's open files, index and original branch stay as they are, and running it again after a change to the plan replaces only branches it made itself. Commits are made directly, so the project's commit hooks do not run: run its linter in the next step.
+The branches are called `<branch>-part-1` and so on; change `name` in `plan.json` for another prefix. The user's open files, index and original branch stay as they are, and running it again after a change to the plan replaces or deletes only branches it made itself and nobody has changed since. The dry run says which. Commits are made directly, so the project's commit hooks do not run: run its linter in the next step.
 
 **6. Prove every part.** Each one is tried in a checkout as clean as a fresh clone, so begin the command with the install step:
 
@@ -83,12 +83,12 @@ It runs on the code before the change and then on every part. Tests of later par
 
 ## Opening the pull requests
 
-Only when asked. `part-N.md` in the folder is a ready description. Show the titles and descriptions first. Then, from the first part to the last, with each one based on the one before:
+Only when asked. `part-N.md` in the folder is a ready description. Show the titles and descriptions first. Then, from the first part to the last, with each one based on the one before. `<base>` is `base_name` in `plan.json`, the branch the original goes into. Put names in single quotes, because somebody else may have chosen them:
 
 ```bash
-git push --atomic origin <branch>-part-1 <branch>-part-2
-gh pr create --base main --head <branch>-part-1 --title "..." --body-file <folder>/part-1.md
-gh pr create --base <branch>-part-1 --head <branch>-part-2 --title "..." --body-file <folder>/part-2.md
+git push --atomic origin '<branch>-part-1' '<branch>-part-2'
+gh pr create --base '<base>' --head '<branch>-part-1' --title '...' --body-file '<folder>/part-1.md'
+gh pr create --base '<branch>-part-1' --head '<branch>-part-2' --title '...' --body-file '<folder>/part-2.md'
 ```
 
 Then join them into a [GitHub stack](https://docs.github.com/en/pull-requests/get-started/about-stacked-prs), from first to last. This needs GitHub's own extension, `gh extension install github/gh-stack`: ask before installing it.
@@ -99,7 +99,7 @@ gh stack link <number of part 1> <number of part 2>
 
 GitHub then runs the checks of the main branch on every part, and moves the rest up when one is merged.
 
-- **Without a stack,** the user has to merge from the first part up, using merge commits. Before deleting a merged branch, point the next pull request at the main branch (`gh pr edit <N> --base main`), because deleting the branch it is based on can close it. After a squash merge the next part needs a rebase.
+- **Without a stack,** the user has to merge from the first part up, using merge commits. Before deleting a merged branch, point the next pull request at the base branch (`gh pr edit <N> --base '<base>'`), because deleting the branch it is based on can close it. After a squash merge the next part needs a rebase.
 - **From a fork,** a stack is not possible, because all its branches must be in one repository. Open the first part, and the next one after it is merged.
 - **The original pull request** stays open until the user decides. Offer to add a comment there with links to the parts. Its review comments do not move by themselves: list the open ones.
 

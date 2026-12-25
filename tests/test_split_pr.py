@@ -259,11 +259,115 @@ class Split(unittest.TestCase):
             code, text = self.call("check", self.out)
             self.assertEqual(code, 1, text)
             self.assertIn("feature has newer commits, and they are in no part", text)
-        # For a pull request, the branch here can be behind, or another one with the same name.
-        for other in (planned + "~1", "main"):
-            self.git("checkout", "-q", "-B", "feature", other)
-            code, text = self.call("check", self.out)
+        # The branch here can be behind. For a pull request, it can also be another one with the same name.
+        self.git("branch", "other", "main")
+        self.git("checkout", "-q", "other")
+        self.put("other.txt", "x")
+        self.save("not this pull request")
+        for branch, url, expected in ((planned + "~1", "", 0), (planned + "~1", "https://example.invalid/a/b/pull/1", 0), ("other", "https://example.invalid/a/b/pull/1", 0), ("other", "", 1)):
+            with self.subTest(branch=branch, url=url):
+                self.plan(*self.GOOD, url=url)
+                self.git("checkout", "-q", "-B", "feature", branch)
+                code, text = self.call("check", self.out)
+                self.assertEqual(code, expected, text)
+
+    def test_names_of_parts_are_safe_in_a_shell(self):
+        for branch, name in (("fix$(id);x/ünï_1.2", "fix-id-x/ünï_1.2"), ("$", "split-" + self.git("rev-parse", "feature")[:7])):
+            self.git("checkout", "-qb", branch, "feature")
+            out = self.out + name.replace("/", "-")
+            self.assertEqual(self.call("start", f"main...{branch}", "--out", out)[0], 0)
+            with open(os.path.join(out, "plan.json")) as handle:
+                self.assertEqual(json.load(handle)["name"], name)
+
+    def test_branches_of_an_earlier_plan_go_or_stay_with_a_message(self):
+        self.start()
+        self.plan(*self.GOOD)
+        self.call("make", self.out)
+        self.git("checkout", "-q", "feature-part-1")
+        self.put("mine.txt", "x")
+        self.save("a fix after review")
+        self.git("checkout", "-q", "feature")
+        self.plan(*self.GOOD, name="smaller")
+        code, text = self.call("make", self.out, "--dry-run")
+        self.assertIn("feature-part-1: from an earlier plan. It stays, because it holds commits this did not make\nfeature-part-2: from an earlier plan. It would be deleted", text)
+        self.assertNotIn("smaller", self.git("branch"))
+        code, text = self.call("make", self.out)
+        self.assertEqual(code, 0, text)
+        self.assertIn("feature-part-3: from an earlier plan, now deleted", text)
+        self.assertEqual(self.git("branch", "--format=%(refname:short)").splitlines(), ["feature", "feature-part-1", "main", "smaller-part-1", "smaller-part-2", "smaller-part-3"])
+        self.assertEqual(self.git("log", "-1", "--format=%s", "feature-part-1"), "a fix after review")
+
+    def test_check_asks_for_make_when_the_plan_has_changed(self):
+        self.start()
+        self.plan(*self.GOOD)
+        self.call("make", self.out)
+        self.plan(*self.GOOD, ["one more"])
+        code, text = self.call("check", self.out)
+        self.assertEqual(code, 1)
+        self.assertIn("plan.json has changed since the branches were made: run make again", text)
+
+    def test_a_file_that_becomes_a_folder_stays_in_one_part(self):
+        self.git("checkout", "-qb", "folders", "main")
+        os.remove(os.path.join(self.repo, "gone.txt"))
+        self.put("gone.txt/in", "1\n")
+        self.save("a folder now")
+        self.start("main...folders")
+        self.plan(["gone.txt/in"], ["gone.txt"])
+        self.assertIn("part 1: gone.txt/in cannot be there before gone.txt is deleted, in part 2", self.call("make", self.out)[1])
+        self.git("checkout", "-qb", "back")
+        shutil.rmtree(os.path.join(self.repo, "gone.txt"))
+        self.put("gone.txt", "a file again\n")
+        self.put("n.txt", "1\n")
+        self.save("a file again")
+        self.assertEqual(self.call("start", "folders...back", "--out", self.out + "2")[0], 0)
+        self.out += "2"
+        self.plan(["gone.txt"], ["gone.txt/in", "n.txt"])
+        self.assertIn("part 1: gone.txt cannot be there before gone.txt/in is deleted, in part 2", self.call("make", self.out)[1])
+        for parts in ((["gone.txt/in"], ["gone.txt", "n.txt"]), (["gone.txt", "gone.txt/in"], ["n.txt"])):
+            self.plan(*parts)
+            code, text = self.call("make", self.out)
             self.assertEqual(code, 0, text)
+
+    @unittest.skipUnless(shutil.which("ssh-keygen"), "needs ssh-keygen to sign a commit")
+    def test_signatures_in_the_log_do_not_matter(self):
+        key = os.path.join(os.path.dirname(self.repo), "key")
+        subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", key], check=True)
+        with open(key + ".pub") as public, open(key + ".allowed", "w") as handle:
+            handle.write("me@example.invalid " + public.read())
+        for name, value in (("gpg.format", "ssh"), ("user.signingkey", key + ".pub"), ("gpg.ssh.allowedSignersFile", key + ".allowed"), ("log.showSignature", "true")):
+            self.git("config", name, value)
+        self.git("commit", "-q", "-S", "--amend", "--no-edit")
+        self.start()
+        self.plan(*self.GOOD)
+        code, text = self.call("make", self.out)
+        self.assertEqual(code, 0, text)
+        self.assertEqual(self.git("log", "--no-show-signature", "-1", "--format=%an|%(trailers)", "feature-part-1").strip(), "Ann|Co-authored-by: Bot <bot@example.invalid>")
+
+    def test_a_folder_given_from_a_subfolder(self):
+        os.chdir(os.path.join(self.repo, "lib"))
+        self.addCleanup(os.chdir, ROOT)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(tool.main(["start", "main...feature", "--out", "../../plan"]), 0)
+        self.assertTrue(os.path.exists(os.path.join(os.path.dirname(self.repo), "plan", "plan.json")))
+
+    def test_the_list_says_what_the_plan_needs_to_know(self):
+        self.git("checkout", "-qb", "list", "main")
+        self.git("mv", "old name.txt", "README.md")
+        self.save("a name with R")
+        self.git("mv", "README.md", "Read me.md")
+        self.git("mv", "run.sh", "Run.txt")
+        self.put("app.txt", "".join([*NUMBERS[1:9], "new 10\n", "added\n", *NUMBERS[10:39], "line 40"]))
+        self.save("more")
+        self.start("list~1...list")
+        self.plan(by_line=["app.txt", "nope.txt"])
+        text = self.start("list~1...list")
+        for line in ("Read me.md  +5 -0  new, whole only, moved from README.md", "Run.txt  +1 -0  new, whole only, moved from run.sh",
+                     "note: by_line has 'nope.txt', which is not a changed file", "note: by_line divides nothing in app.txt"):
+            self.assertIn(line, text)
+        with open(os.path.join(self.out, "pieces.diff")) as handle:
+            pieces = handle.read()
+        self.assertIn("=== app.txt hunk 1: line 1  \n-line 1\n=== app.txt hunk 2: line 9", pieces)
+        self.assertIn("-line 40\n+line 40\n\\ No newline at end of file\n", pieces)
 
     def test_two_branches_never_share_a_plan(self):
         self.start("main...HEAD")
