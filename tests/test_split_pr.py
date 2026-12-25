@@ -245,6 +245,40 @@ class Split(unittest.TestCase):
             plan = json.load(handle)
         self.assertEqual((plan["name"], len(plan["parts"]), plan["head"]), ("smaller", 3, self.git("rev-parse", "feature")))
 
+    def test_two_branches_never_share_a_plan(self):
+        self.start("main...HEAD")
+        self.plan(*self.GOOD)
+        self.assertEqual(self.call("make", self.out)[0], 0)
+        made = self.git("branch", "--format=%(refname:short) %(objectname)")
+        self.assertIn("feature-part-3", made)
+        self.git("checkout", "-qb", "other")
+        self.put("other.txt", "x")
+        self.save("other work")
+        code, text = self.call("start", "main...HEAD", "--out", self.out)
+        self.assertEqual(code, 1)
+        self.assertIn("holds the plan for feature in " + self.repo, text)
+        self.git("checkout", "-q", "--detach")
+        self.assertEqual(self.call("start", "main...HEAD", "--out", self.out + "2")[0], 0)
+        with open(os.path.join(self.out + "2", "plan.json")) as handle:
+            self.assertEqual(json.load(handle)["name"], "split-" + self.git("rev-parse", "other")[:7])
+        self.git("branch", "-D", "other")
+        self.assertEqual(self.git("for-each-ref", "--format=%(refname:short) %(objectname)", "refs/heads"), made)
+
+    def test_check_leaves_other_worktrees_alone(self):
+        self.start()
+        self.plan(*self.GOOD)
+        self.call("make", self.out)
+        disk = os.path.join(os.path.dirname(self.repo), "disk")
+        self.git("worktree", "add", "-q", "-b", "mine", os.path.join(disk, "mine"))
+        self.git("worktree", "add", "-q", "--detach", os.path.join(self.out, "worktree"))  # Left by a check that was killed.
+        shutil.rmtree(os.path.join(self.out, "worktree"))
+        os.rename(disk, disk + " unplugged")
+        code, text = self.call("check", self.out, "--run", "exit 0")
+        self.assertEqual(code, 0, text)
+        os.rename(disk + " unplugged", disk)
+        self.assertEqual(len(self.git("worktree", "list").splitlines()), 2)
+        self.assertEqual(self.git("-C", os.path.join(disk, "mine"), "branch", "--show-current"), "mine")
+
     def test_bad_input_is_a_plain_error(self):
         for argv, words in ((("start", "nope"), "give a PR URL"), (("start", "main...nope"), "no commit called 'nope'"), (("start", "main...main"), "no change to split"), (("make", self.repo), "run start first")):
             code, text = self.call(*argv)

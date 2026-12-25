@@ -147,6 +147,9 @@ def find_change(target, base_name=None):
     if match:
         base_name, head_name = match.groups()
         base, head, url = commit(base_name), commit(head_name), ""
+        if head_name == "HEAD":  # The branch it stands for, or the commit. Otherwise every branch would share one name.
+            branch = git("rev-parse", "--abbrev-ref", "HEAD")
+            head_name = head if branch == "HEAD" else branch
         remote = find(f"refs/remotes/origin/{base_name}")
         ours, theirs = git("merge-base", base, head), remote and git("merge-base", remote, head)
         if remote and ours != theirs and git("merge-base", ours, theirs) == ours:
@@ -176,6 +179,8 @@ def start(args):
     if os.path.isdir(folder) and os.listdir(folder) and not os.path.exists(os.path.join(folder, MARKER)):
         raise Problem(f"{folder} has other files in it; give --out an empty or new folder")
     before = read_json(os.path.join(folder, "plan.json")) or {}
+    if before and ((before["repo"], before["head_name"]) != (os.getcwd(), plan["head_name"]) or before["url"] and plan["url"] and before["url"] != plan["url"]):
+        raise Problem(f"{folder} holds the plan for {before['url'] or before['head_name']} in {before['repo']}. Give --out another folder")
     files = read_change(plan["base"], plan["head"], before.get("by_line") or [])
     if not files:
         raise Problem("there is no change to split. If this is a pull request, it may be merged already")
@@ -388,9 +393,9 @@ def try_out(folder, plan, tries):
     quiet = ["-c", "core.hooksPath=" + os.devnull]
 
     def clear():
-        if os.path.exists(place):
+        # Not `git worktree prune`: it would also drop the user's own worktrees on a disk that is not there now.
+        if "worktree " + os.path.realpath(place) in git("worktree", "list", "--porcelain").splitlines():
             git("worktree", "remove", "--force", place)
-        git("worktree", "prune")
 
     clear()
     git(*quiet, "worktree", "add", "-q", "--detach", place, plan["base"])
