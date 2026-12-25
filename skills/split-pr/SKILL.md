@@ -99,10 +99,18 @@ gh stack link <number of part 1> <number of part 2>
 
 GitHub then runs the checks of the main branch on every part, and moves the rest up when one is merged.
 
+Tell the user how to merge, because `gh pr merge` is refused for a pull request in a stack. This merges the part and every unmerged one below it:
+
+```bash
+gh stack merge <number of the part> --merge
+```
+
+Use `--squash` or `--rebase` if that is the project's way. Merge only when asked, and always name the number: outside a terminal it asks nothing, and without a number it merges the whole stack. The next part then goes into the base branch by itself, even if the merged branch is deleted. After a squash it can show the merged lines as well, until its own branch is moved up. `gh stack sync` does that, and updates the local branches.
+
 - **Without a stack,** the user has to merge from the first part up, using merge commits. Before deleting a merged branch, point the next pull request at the base branch (`gh pr edit <N> --base '<base>'`), because deleting the branch it is based on can close it. After a squash merge the next part needs a rebase.
 - **From a fork,** a stack is not possible, because all its branches must be in one repository. Open the first part, and the next one after it is merged.
-- **The original pull request** stays open until the user decides. Offer to add a comment there with links to the parts. Its review comments do not move by themselves: list the open ones.
+- **The original pull request** stays open until the user decides. Offer to add a comment there with links to the parts. Its review comments do not move by themselves: list the open ones. It does not close by itself either, so offer to close it once every part is merged.
 
 ## Afterwards
 
-Changes asked for in review go on the branch of the part they belong to. The parts above it then need a rebase: `gh stack checkout <number>`, switch to that part's branch and commit the change there, then `gh stack rebase --upstack` and `gh stack push`. From then on `check` reports a difference from the original, as it should.
+Changes asked for in review go on the branch of the part they belong to. The parts above it then need a rebase: `gh stack checkout <number>`, switch to that part's branch and commit the change there, then `gh stack rebase --upstack` and `gh stack push`. From then on `check` reports a difference from the original, as it should. Once a part is merged and its branch is gone, `check` no longer applies.
