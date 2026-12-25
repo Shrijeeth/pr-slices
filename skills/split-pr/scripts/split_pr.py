@@ -307,6 +307,13 @@ def load(folder):
     return plan
 
 
+def has_newer_commits(plan):
+    """Whether the original branch went on after the plan was made. For a pull request, the branch of that name here may
+    be behind, or be another one (a fork's main), so only one that contains the planned commit counts."""
+    now = find("refs/heads/" + plan["head_name"])
+    return bool(now) and now != plan["head"] and (not plan["url"] or git("rev-list", "--count", f"{now}..{plan['head']}") == "0")
+
+
 def make(args):
     folder = os.path.abspath(args.folder)
     plan = load(folder)
@@ -359,7 +366,7 @@ def make(args):
             handle.write(f"{plan['parts'][n - 1]['why'].strip()}\n\nPart {n} of {total}, split from {source}.{after} "
                          "Together the parts equal the original exactly.\n\n" + "".join(
                              f"{i}. {'**' if i == n else ''}{one['title'].strip()}{'**' if i == n else ''}\n" for i, one in enumerate(plan["parts"], 1)))
-    print(f"the last part equals {plan['head_name']} exactly. Nothing was pushed. Descriptions for the pull requests: {os.path.join(folder, 'part-N.md')}")
+    print(f"the last part equals {plan['head_name']} at commit {plan['head'][:7]} exactly. Nothing was pushed. Descriptions for the pull requests: {os.path.join(folder, 'part-N.md')}")
 
 
 # ---------- check ----------
@@ -378,8 +385,11 @@ def check(args):
             bad = True
         below = now
     different = git("diff", "--name-only", "--no-renames", below, plan["head"]).splitlines()
-    print(f"the last part {'differs from the original in: ' + ', '.join(different) if different else 'equals the original exactly'}")
+    print(f"the last part {'differs from the original in: ' + ', '.join(different) if different else 'equals the original exactly'}, as it was at commit {plan['head'][:7]}")
     bad = bad or bool(different)
+    if has_newer_commits(plan):
+        print(f"FAILS: {plan['head_name']} has newer commits, and they are in no part. Run start and make again")
+        bad = True
     # A part can have a command of its own, because the tests of later parts are not there yet.
     tries = [("before the change", plan["base"], args.run), *((name, "refs/heads/" + name, part.get("run") or args.run) for name, part in zip(made, plan["parts"]))]
     if any(command for _, _, command in tries):
@@ -394,7 +404,8 @@ def try_out(folder, plan, tries):
 
     def clear():
         # Not `git worktree prune`: it would also drop the user's own worktrees on a disk that is not there now.
-        if "worktree " + os.path.realpath(place) in git("worktree", "list", "--porcelain").splitlines():
+        # Git writes its path with forward slashes, on Windows too.
+        if "worktree " + os.path.realpath(place).replace(os.sep, "/") in git("worktree", "list", "--porcelain").splitlines():
             git("worktree", "remove", "--force", place)
 
     clear()

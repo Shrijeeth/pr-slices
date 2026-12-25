@@ -32,6 +32,7 @@ class Split(unittest.TestCase):
         self.git("init", "-q", "-b", "main")
         self.git("config", "user.name", "Me")
         self.git("config", "user.email", "me@example.invalid")
+        self.git("config", "maintenance.auto", "false")  # It runs in the background, and removes files while they are copied.
         self.put("app.txt", "".join(NUMBERS))
         self.put("old name.txt", "a\nb\nc\nd\ne\n")
         self.put("gone.txt", "bye\n")
@@ -201,7 +202,7 @@ class Split(unittest.TestCase):
         script = "import os, sys; sys.exit(os.path.exists('lib/a.txt') and os.path.exists('gone.txt'))"
         code, text = self.call("check", self.out, "--run", f'"{sys.executable}" -c "{script}"')
         self.assertEqual(code, 1)
-        self.assertRegex(text, r"equals the original exactly\npasses  before the change.*\npasses  feature-part-1.*\nFAILS \(1\)  feature-part-2.*\npasses  feature-part-3")
+        self.assertRegex(text, r"equals the original exactly, as it was at commit [0-9a-f]{7}\npasses  before the change.*\npasses  feature-part-1.*\nFAILS \(1\)  feature-part-2.*\npasses  feature-part-3")
         # A part's own command replaces the common one, and nothing an earlier part left behind can help it.
         plan = os.path.join(self.out, "plan.json")
         with open(plan) as handle:
@@ -244,6 +245,25 @@ class Split(unittest.TestCase):
         with open(os.path.join(self.out, "plan.json")) as handle:
             plan = json.load(handle)
         self.assertEqual((plan["name"], len(plan["parts"]), plan["head"]), ("smaller", 3, self.git("rev-parse", "feature")))
+
+    def test_check_fails_when_newer_commits_are_in_no_part(self):
+        self.start()
+        self.plan(*self.GOOD)
+        self.call("make", self.out)
+        planned = self.git("rev-parse", "feature")
+        self.put("late.txt", "x")
+        self.save("a late fix")
+        self.assertIn(f"equals feature at commit {planned[:7]} exactly", self.call("make", self.out)[1])
+        for url in ("", "https://example.invalid/a/b/pull/1"):
+            self.plan(*self.GOOD, url=url)
+            code, text = self.call("check", self.out)
+            self.assertEqual(code, 1, text)
+            self.assertIn("feature has newer commits, and they are in no part", text)
+        # For a pull request, the branch here can be behind, or another one with the same name.
+        for other in (planned + "~1", "main"):
+            self.git("checkout", "-q", "-B", "feature", other)
+            code, text = self.call("check", self.out)
+            self.assertEqual(code, 0, text)
 
     def test_two_branches_never_share_a_plan(self):
         self.start("main...HEAD")
