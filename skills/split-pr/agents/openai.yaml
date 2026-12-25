@@ -1,0 +1,3 @@
+interface:
+  display_name: "Split a pull request"
+  short_description: "Turn one big pull request into a stack of small ones that add up to it"

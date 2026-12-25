@@ -30,7 +30,7 @@ python3 <skill-dir>/scripts/pr_slices.py collect <PR url | owner/repo#N | N | ba
 
 It prints a size triage and the output folder, which holds `pr.json` (files, checks, review threads), `diff.patch`, and `checkout/` (the code at the head commit). Generated, binary and duplicate files are set aside for you.
 
-**2. Scope.** Decide `fits`, `split` or `simplify`. For a split, propose PRs that each work alone. If it should clearly be split, tell the user now and ask whether to continue.
+**2. Scope.** Decide `fits`, `split` or `simplify`. For a split, propose PRs that each work alone. If it should clearly be split, tell the user now, and ask whether to continue or, if it is their own change, to split it with the `split-pr` skill.
 
 **3. Read.** Take each file's `diff_lines` range from `pr.json` and read that part of `diff.patch`; open `checkout/` for context. If the triage says "line by line", read everything. If it says "slices", read in this order: entry points and public interfaces, then code handling data, money, permissions or concurrency, then the rest. Above roughly 3,000 lines, if you can start subagents, give each one area (at most six), its line ranges and rules 2 to 4, and check what they report.
 
