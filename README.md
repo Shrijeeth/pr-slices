@@ -46,7 +46,7 @@ When a review says "split this first", the `split-pr` skill does it. In Claude C
 - **Not a line of new code.** Every part is made of pieces of your change, down to single hunks, and the last part has to equal your original exactly. A plan that loses or repeats a piece is refused.
 - **Each part has to work alone.** Your build and tests run on every one, in a separate checkout.
 - **Your work stays as it is.** Your branch, open files and staged changes are not touched, and nothing is pushed unless you ask.
-- **Ready to merge in order.** When you do ask, it opens one pull request per part and joins them into a [GitHub stack](https://docs.github.com/en/pull-requests/get-started/about-stacked-prs), so GitHub moves the rest up as each one is merged.
+- **Ready to merge in order.** When you do ask, it opens one pull request per part and joins them into a [GitHub stack](https://docs.github.com/en/pull-requests/get-started/about-stacked-prs), so GitHub moves the rest up as each one is merged. Merge those with `gh stack merge <number>`: `gh pr merge` refuses them.
 
 Some changes are better left whole, and then it says so.
 
