@@ -21,7 +21,8 @@ const review = {
   tests: [{ suite: "t.py", command: "run", result: "not run", verifies: [HOSTILE], covers: [paths[0]] }],
   behaviour_changes: ["business", "technical"].flatMap((kind) => [
     { kind, where: "New entry", case: `More than 50 lines \u0007 ${HOSTILE}`, before: "Saved", after: "Refused", affects: "all users", switch: "none", stated: kind === "business", before_at: "old/gone.py:3", after_at: `${paths[4]}:20` },
-    { kind, where: LONG, case: LONG, before: LONG, after: LONG, affects: "new feature only", switch: "the `beta` flag", stated: true, before_at: `${LONG}:1`, after_at: null }]),
+    { kind, where: LONG, case: LONG, before: LONG, after: LONG, affects: "new feature only", switch: "the `beta` flag", stated: true, before_at: `${LONG}:1`, after_at: null },
+    ...["LICENSE:3", `${paths[4]}:301`].map((after_at) => ({ kind, where: "Caller", case: "Refused", before: "Saved", after: "Lost", affects: "new feature only", switch: "none", stated: true, before_at: null, after_at }))]),
   no_behaviour_changes: {}, screens: [], no_screens: "No screen here.", listen: ["One."], not_checked: [HOSTILE],
 };
 const pr = { repo: "a/b", url: "https://example.invalid/1", title: HOSTILE, author: "me", state: "OPEN", base_name: "main", head_name: "x", head: "abc1234",
@@ -216,6 +217,10 @@ test("behaviour changes come before the findings, business first, and lead to th
   await tab.locator(".need button", { hasText: "1 business change and 1 technical change affect all users" }).click();
   assert.match(await tab.locator("#s-Behaviour").innerText(), /What people will notice[^]*live on deploy[^]*Controlled by the beta flag[^]*What code, services and operators will notice[^]*not in the description/);
   assert.equal(await tab.locator("#changes-business .tag.medium").count(), 0);
+  // Only a line this page can show is a link: not one in an unchanged file, nor one past the end of the diff.
+  assert.equal(await tab.locator("#changes-business .link").count(), 1);
+  assert.match(await tab.locator("#changes-business").innerText(), /LICENSE:3, not in the diff on this page[^]*file4\.py:301, not in the diff on this page/);
+  assert.deepEqual(await tab.locator("#changes-business .more").first().locator("code, .link").evaluateAll((all) => [...new Set(all.map((one) => getComputedStyle(one).fontSize))]), ["13px"]);
   await tab.locator("#changes-business .link").click();
   assert.match(await tab.locator(".diff .hit").textContent(), /line 20/);
   assert.deepEqual(errors, []);

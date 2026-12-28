@@ -80,7 +80,7 @@ A new refusal is often both: business for the person saving, technical for the c
 | `where`, `case` | The screen, command or endpoint, and the exact situation. One case per row. |
 | `before`, `after` | What happens, in a few words: "Saved, marked as not valid", "Refused, with the difference". |
 | `affects` | `all users`: anyone, or any code, using what was already there. `new feature only`: nobody who ignores the new feature. |
-| `switch` | The flag, setting or permission that turns it off, or `none` if it is live on deploy. |
-| `stated` | `true` only if the description says it (for a range, the commit messages: `body` in `pr.json`). If it is `false` and affects all users, `build` requires a finding with the same path and line as `after_at`, or in the same file when there is only `before_at`. |
+| `switch` | The flag, setting or permission that turns it off, or only `none` if it is live on deploy. |
+| `stated` | `true` only if the description says it (for a range, the commit messages: `body` in `pr.json`). If it is `false` and affects all users, `build` requires a finding with the same path and line as `after_at`, or in the same file when there is only `before_at`. The finding has to say that the description leaves this out: `build` checks only the place, and prints which finding it matched to each change, so read that list. |
 | `before_at` | `path:line` in the base commit, under the file's old name. Point to where the old behaviour ended, such as the line that saved, not to the line that was edited: finding it proves that the rule was not already there. |
 | `after_at` | `path:line` in the head commit, where the new behaviour happens. Leave out one of the two only when there is no such line, as for deleted code or deploy order. |

@@ -163,7 +163,7 @@ body:not([data-view=workbench]) #peek{top:var(--bar,0px);height:calc(100dvh - va
 /* ---------- behaviour changes: a table, and one card per change where there is no room for four columns ---------- */
 .changes{container-type:inline-size} .changes .head{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;margin-bottom:4px} .changes .head h2{margin:0} .changes table{margin-top:14px}
 .changes table{width:100%;table-layout:fixed;border-collapse:collapse;border-top:1px solid var(--line)} .changes tbody{border-bottom:1px solid var(--line)}
-.changes :is(th,td){padding:12px 16px 0 0;text-align:left;vertical-align:top;font-weight:400} .changes thead th{padding-block:9px;font-size:13px;color:var(--soft)} .changes tbody th,.changes .after{font-weight:600} .changes .more td{padding:8px 0 14px} .changes .more .row+.row{margin-top:6px;font-size:13.5px}
+.changes :is(th,td){padding:12px 16px 0 0;text-align:left;vertical-align:top;font-weight:400} .changes thead th{padding-block:9px;font-size:13px;color:var(--soft)} .changes tbody th,.changes .after{font-weight:600} .changes .more td{padding:8px 0 14px} .changes .more .row+.row{margin-top:6px;font-size:13.5px} .changes .more :is(code,.link){font-size:13px}
 @container (max-width:620px){
   .changes thead{display:none} .changes :is(table,tbody,tr,th,td){display:block} .changes tbody{padding:12px 0} .changes :is(th,td){padding:0 0 6px} .changes .more td{padding:4px 0 0}
   .changes td[data-name]{display:grid;grid-template-columns:62px minmax(0,1fr);gap:10px} .changes td[data-name]::before{content:attr(data-name);color:var(--soft);font-size:13px;font-weight:400;line-height:1.8}
@@ -447,6 +447,15 @@ const KINDS = {
 };
 const COLUMNS = ["Where", "Case", "Before", "After"], everyone = c => c.affects === "all users", always = c => c.switch.trim().toLowerCase() === "none";
 const words = c => el("span", {}, rich(c));
+// Whether the diff on this page has that line of the new file.
+function shows(path, line) {
+  let at = 0;
+  return !!byPath.get(path)?.patch.some(t => {
+    const head = /^@@ -\S+ \+(\d+)/.exec(t);
+    if (head) at = +head[1];
+    return !head && (t[0] === "+" || t[0] === " ") && at++ === line;
+  });
+}
 // The roles are spelled out because a table laid out as cards is no longer read as a table.
 function changeTable(list, more) {
   return el("table", {role: "table"}, el("thead", {role: "rowgroup"}, el("tr", {role: "row"}, COLUMNS.map(name => el("th", {role: "columnheader", scope: "col"}, name)))),
@@ -462,7 +471,7 @@ function behaviour() {
       changeTable(list, c => {
         const at = c.after_at?.match(/^(.+):(\d+)$/);
         return [el("div.row", {}, tag(c.affects), always(c) ? tag("live on deploy") : el("span.soft", {}, "Controlled by ", rich(c.switch)), !c.stated && tag("not in the description", "medium")),
-          el("div.row", {}, c.before_at && el("span.soft", {}, "before: ", el("code", {}, c.before_at)), at && el("span.soft", {}, "after: ", fileLink(at[1], +at[2])))];
+          el("div.row", {}, c.before_at && el("span.soft", {}, "before: ", el("code", {}, c.before_at)), at && el("span.soft", {}, "after: ", shows(at[1], +at[2]) ? fileLink(at[1], +at[2]) : [el("code", {}, c.after_at), ", not in the diff on this page"]))];
       }));
   });
 }

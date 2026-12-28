@@ -506,6 +506,8 @@ def check_review(review, facts, out):
     for n, row in enumerate(review.get("behaviour_changes") or []):
         one_of(row["kind"], KINDS, f"behaviour_changes[{n}]")
         one_of(row["affects"], AFFECTS, f"behaviour_changes[{n}]")
+        if re.match(r"none([\s.,;:(]|$)", row["switch"].strip(), re.IGNORECASE) and row["switch"].strip().lower() != "none":
+            errors.append(f"behaviour_changes[{n}]: `switch` starts with none; write only `none`, or name what controls the change")
     check_behaviour(review, facts, out, errors)
     return errors
 
@@ -518,18 +520,17 @@ def check_behaviour(review, facts, out, errors):
             if any(row["kind"] == kind for row in rows) == bool((reasons.get(kind) or "").strip()):
                 errors.append(f"give either {kind} rows in `behaviour_changes`, or in `no_behaviour_changes` the reason there are none")
 
-    renamed = {f["old_path"]: f["path"] for f in facts["files"] if f["old_path"]}
-    found = {(f["path"], f.get("line")) for f in review["findings"]}
     for n, row in enumerate(rows):
-        where, places = f"behaviour_changes[{n}]", {}
+        where, readable = f"behaviour_changes[{n}]", True
         for side, end in (("before_at", "base"), ("after_at", "head")):
             if row.get(side) is None:
                 continue
             match = re.fullmatch(r"(.+):([1-9]\d*)", row[side])
             if not match:
                 errors.append(f"{where}.{side}: {row[side]!r} must be path:line")
+                readable = False
                 continue
-            path, line = places[side] = match.group(1), int(match.group(2))
+            path, line = match.group(1), int(match.group(2))
             count = lines_at(os.path.join(out, "checkout"), facts[end], path)
             if count is None:
                 errors.append(f"{where}.{side}: {path!r} is not a file at the {end} commit")
@@ -537,16 +538,27 @@ def check_behaviour(review, facts, out, errors):
                 errors.append(f"{where}.{side}: {path} has no line {line} at the {end} commit")
         if row.get("before_at") is None and row.get("after_at") is None:
             errors.append(f"{where}: give `before_at`, `after_at` or both")
-        if row["stated"] or row["affects"] != "all users" or not places:
-            continue
-        if "after_at" in places:
-            path, line = places["after_at"]
-            missing = (path, line) not in found and f"{path}:{line}"
-        else:
-            path = renamed.get(places["before_at"][0], places["before_at"][0])
-            missing = all(path != p for p, _ in found) and path
-        if missing:
-            errors.append(f"{where}: it affects all users and the description does not mention it, so it needs a finding at {missing}")
+        elif readable and unmentioned(row) and not answers(row, review, facts):
+            path, line = finding_place(row, facts)
+            errors.append(f"{where}: it affects all users and the description does not mention it, so it needs a finding at {path}"
+                          + (f":{line}" if line else ""))
+
+
+def unmentioned(row):
+    return row["affects"] == "all users" and not row["stated"]
+
+
+def finding_place(row, facts):
+    """Where the finding for a change belongs: its new line, or the file as it is called now when there is no new line."""
+    path, _, line = (row.get("after_at") or row["before_at"]).rpartition(":")
+    if row.get("after_at"):
+        return path, int(line)
+    return {f["old_path"]: f["path"] for f in facts["files"] if f["old_path"]}.get(path, path), None
+
+
+def answers(row, review, facts):
+    path, line = finding_place(row, facts)
+    return [f for f in review["findings"] if f["path"] == path and line in (None, f.get("line"))]
 
 
 def lines_at(checkout, commit, path):
@@ -717,6 +729,12 @@ def build(args):
     if partial:
         print("behaviour changes with evidence on only one side (add the other, unless there is none):")
         print("\n".join("  " + line for line in partial))
+    # Only the place is checked, so show the pairs: a finding about something else can be at the same line.
+    said = [f"{row['where']}, {row['case']}: answered by " + ", ".join(repr(f["title"]) for f in answers(row, review, facts))
+            for row in data["review"]["behaviour_changes"] if unmentioned(row)]
+    if said:
+        print("changes the description does not mention, and the findings that say so (fix any that is about something else):")
+        print("\n".join("  " + line for line in said))
     if data["visual"] and not review.get("screens"):
         print("these files can change what a user sees, but there are no screenshots:")
         print("\n".join("  " + path for path in data["visual"]))

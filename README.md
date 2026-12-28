@@ -4,7 +4,7 @@ A coding-agent plugin for reviewing pull requests that are too large to read lin
 
 [![Walkthrough of a review page: the verdict, a finding opened at its line, the map, screens at each size, and switching looks and layouts](docs/demo.gif)](https://shrijeeth.github.io/pr-slices/)
 
-**[Open this review yourself](https://shrijeeth.github.io/pr-slices/)**, no install needed. It is this plugin's review of [its own redesign](https://github.com/Shrijeeth/pr-slices/pull/6), just before the fixes it led to: eleven findings, what changes for people who used the old page, tests that were run, and phone, tablet and desktop screens checked by separate critics.
+**[Open this review yourself](https://shrijeeth.github.io/pr-slices/)**, no install needed. It is this plugin's review of [its own redesign](https://github.com/Shrijeeth/pr-slices/pull/6), just before the fixes it led to: twelve findings, what changes for people who used the old page, tests that were run, and phone, tablet and desktop screens checked by separate critics.
 
 It follows the workflow in [How to review AI-generated code (6-Step Guide)](https://www.youtube.com/watch?v=otF2zoef_b4) by YK Sugi (Google Cloud Tech), who compares a large pull request to a watermelon: too big to eat whole, so slice it in a few different ways.
 

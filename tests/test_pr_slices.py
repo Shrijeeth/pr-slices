@@ -293,10 +293,16 @@ class BehaviourTest(Repo):
             "behaviour_changes[0]: `after` is missing": {"after": None},
             "behaviour_changes[0]: `stated` must be bool": {"stated": "yes"},
             "behaviour_changes[0]: unknown field `affect`": {"affect": "all users"},
+            "behaviour_changes[0]: `switch` starts with none; write only `none`": {"switch": "None."},
+            "behaviour_changes[0]: `switch` starts with none; write": {"switch": "none, live on deploy"},
         }
         for expected, change in cases.items():
             with self.subTest(expected):
                 self.assertIn(expected, self.rows(change, no_behaviour_changes=reasons))
+
+    def test_none_and_real_switches_are_accepted(self):
+        for switch in ("none", " None ", "none-of-the-above flag", "the beta flag"):
+            self.assertEqual(self.rows({"switch": switch}, no_behaviour_changes={"technical": "None."}), "", switch)
 
     def test_mistakes_in_the_reasons_are_reported_without_a_crash(self):
         for expected, reasons in (("unknown field `buisness`", {"buisness": "None.", "technical": "None."}),
@@ -326,6 +332,11 @@ class BehaviourTest(Repo):
             with self.subTest(change):
                 found = self.rows(change, no_behaviour_changes=reasons)
                 self.assertIn(expected, found) if expected else self.assertEqual(found, "")
+
+    def test_a_badly_written_place_is_reported_without_a_crash(self):
+        for place in ("src/app.py", "src/app.py:x"):
+            found = self.rows({"stated": False, "after_at": place}, no_behaviour_changes={"technical": "None."})
+            self.assertEqual(found, f"behaviour_changes[0].after_at: {place!r} must be path:line")
 
     def test_a_change_for_everyone_that_nobody_mentioned_needs_a_finding(self):
         finding, reasons = self.review()["findings"][0], {"technical": "No caller sees it."}
@@ -386,13 +397,26 @@ class BuildTest(Repo):
             behaviour_changes=[row, {**row, "kind": "technical", "where": "Deploy order", "before_at": None}], no_behaviour_changes=None))
         self.assertEqual(code, 0, stderr)
         self.assertIn("behaviour changes with evidence on only one side (add the other, unless there is none):\n  Deploy order: no before_at", stdout)
-        self.assertNotIn("New entry", stdout)
+        self.assertNotIn("New entry: no", stdout)
+        self.assertNotIn("answered by", stdout)
         with open(os.path.join(self.out, "index.html"), encoding="utf-8") as handle:
             page = handle.read()
         self.assertEqual(page.count("</script>"), 2)
         shown = json.loads(page.split('id="data">')[1].split("</script>")[0])["review"]
         self.assertEqual([one["case"] for one in shown["behaviour_changes"]], [HOSTILE, HOSTILE])
         self.assertEqual(shown["no_behaviour_changes"], {})
+
+    def test_build_says_which_finding_answers_an_unmentioned_change(self):
+        row, finding = {**BehaviourTest.ROW, "stated": False}, self.review()["findings"][0]
+        gone = {**row, "where": "Old entry", "before_at": "src/gone.py:1", "after_at": None}
+        code, stdout, stderr = self.build(self.review(
+            behaviour_changes=[row, gone, {**row, "where": "Mentioned", "stated": True}], no_behaviour_changes={"technical": "None."},
+            findings=[finding, {**finding, "title": "Elsewhere", "line": 30}, {**finding, "path": "src/gone.py", "line": None, "title": "Gone"}]))
+        self.assertEqual(code, 0, stderr)
+        self.assertIn("changes the description does not mention, and the findings that say so (fix any that is about something else):\n"
+                      "  New entry, More than 50 lines: answered by 'T'\n  Old entry, More than 50 lines: answered by 'Gone'\n", stdout)
+        self.assertNotIn("Elsewhere", stdout)
+        self.assertNotIn("Mentioned", stdout)
 
     def test_the_generated_look_uses_the_nearest_project_colour(self):
         repo = os.path.join(self.out, "..", "colours")
