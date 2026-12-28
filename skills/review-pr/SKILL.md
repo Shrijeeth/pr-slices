@@ -1,6 +1,6 @@
 ---
 name: review-pr
-description: Reviews a pull request or branch from several angles and builds one offline review page with a scope check, a sentence per file, an architecture map with diffs, findings, a test map, screenshots and read-aloud audio. Use when the user gives a PR URL or number and asks to review, understand or walk through it, says a PR is too big to read, wants to review AI-generated code, or asks what a branch changes and whether it is tested.
+description: Reviews a pull request or branch from several angles and builds one offline review page with a scope check, a sentence per file, an architecture map with diffs, what changes for existing users, findings, a test map, screenshots and read-aloud audio. Use when the user gives a PR URL or number and asks to review, understand or walk through it, says a PR is too big to read, wants to review AI-generated code, or asks what a branch changes, whether it affects existing users, and whether it is tested.
 argument-hint: "[PR url | owner/repo#N | N | base...head]"
 ---
 
@@ -41,25 +41,34 @@ It prints a size triage and the output folder, which holds `pr.json` (files, che
 - Description and code disagreeing.
 - Resolved review threads whose problem is still there.
 
-**5. Map the tests.** For each suite: the command, what it verifies in plain words, and which changed files it covers. Read the assertions: a test that mocks the thing it names covers nothing. Pick checks to suit the kind of app ([VERIFY.md](VERIFY.md)).
+**5. Find what changes for existing users.** Correct, tested code can still refuse something that worked yesterday. That is a decision someone has to see before merge, so look for it every time, even if the pull request only adds a feature.
 
-**6. Look at the screen.** If the change can alter anything a user sees, do not skip this. It needs a running app, so ask the user which they have: a local setup you may start (rule 3), or a staging or preview link that runs this pull request's code. If they have neither, offer the `local-setup` skill. Then record it at phone, tablet and desktop size, and have separate critics inspect the result ([VERIFY.md](VERIFY.md#user-interfaces)). If there is no UI, or neither is available, give the reason in `no_screens`.
+1. List the changed entry points that existed before: screens, commands, endpoints, jobs, events, shared functions, configuration.
+2. Find who already uses each one: search `checkout/`, not only the diff. If the callers are in another repository that you cannot see, say so in `not_checked`.
+3. Go through both lists in [REVIEW-FORMAT.md](REVIEW-FORMAT.md#behaviour-changes), business and technical.
+4. Follow the old code all the way down, to the line where the old behaviour ended, such as the save. Read it with `git -C <output folder>/checkout show <base>:<path>`, where `base` is in `pr.json`. A rule that looks new may already be enforced deeper: then nothing changed, so leave it out. A check may also have been switched off on purpose: then turning it on is a change.
+5. Look at what the caller does with the new answer. A screen that ignores a refusal fails silently, and that is a finding.
+6. Compare with the description. A change that affects all users and is not mentioned there is a finding, at the line in `after_at`. `build` insists on it.
 
-**7. Build.** Write `review.json` in the output folder, following [REVIEW-FORMAT.md](REVIEW-FORMAT.md), then:
+**6. Map the tests.** For each suite: the command, what it verifies in plain words, and which changed files it covers. Read the assertions: a test that mocks the thing it names covers nothing. Pick checks to suit the kind of app ([VERIFY.md](VERIFY.md)).
+
+**7. Look at the screen.** If the change can alter anything a user sees, do not skip this. It needs a running app, so ask the user which they have: a local setup you may start (rule 3), or a staging or preview link that runs this pull request's code. If they have neither, offer the `local-setup` skill. Then record it at phone, tablet and desktop size, and have separate critics inspect the result ([VERIFY.md](VERIFY.md#user-interfaces)). If there is no UI, or neither is available, give the reason in `no_screens`.
+
+**8. Build.** Write `review.json` in the output folder, following [REVIEW-FORMAT.md](REVIEW-FORMAT.md), then:
 
 ```bash
 python3 <skill-dir>/scripts/pr_slices.py build <output folder>
 ```
 
-It rejects a missing summary, an unknown path, a line that does not exist or a review of an older commit. Fix the review, never the check. It also lists changed source files no test covers, visual changes with no screenshots, and map files with no connection. Treat untested risky code as a finding, and close the other gaps or say why not.
+It rejects a missing summary, an unknown path, a line that does not exist, a review of an older commit, or a review that skips business or technical changes. Fix the review, never the check. It also lists changed source files no test covers, visual changes with no screenshots, and map files with no connection. Treat untested risky code as a finding, and close the other gaps or say why not.
 
-**8. Hand over.** Open `index.html` for the user, or give its full path if you cannot. Reply with the recommendation, the findings by severity, and what was not checked, in under 200 words. If the PR is already merged or closed, call the fixes follow-ups. Then invite questions: "how does X work?", "what happens if Y fails?". Answer from the code with `path:line`, and add anything new you find to the review.
+**9. Hand over.** Open `index.html` for the user, or give its full path if you cannot. Reply with the recommendation, what changes for all users, the findings by severity, and what was not checked, in under 200 words. If the PR is already merged or closed, call the fixes follow-ups. Then invite questions: "how does X work?", "what happens if Y fails?". Answer from the code with `path:line`, and add anything new you find to the review.
 
 If the user wants only one slice ("just summarise the files", "is this tested?"), collect, answer that in chat, and skip the page.
 
 ## After the author pushes
 
-Run `collect` again. Check that the commit it prints is the new one: GitHub can take a few seconds after a push. It lists the files changed since last time. Re-review those, check each earlier finding, set `head` in `review.json` to the new commit, and build.
+Run `collect` again. Check that the commit it prints is the new one: GitHub can take a few seconds after a push. It lists the files changed since last time. Re-review those, check each earlier finding and behaviour change, set `head` in `review.json` to the new commit, and build.
 
 ## Posting to GitHub
 

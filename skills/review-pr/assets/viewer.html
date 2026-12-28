@@ -160,6 +160,15 @@ body:not([data-view=workbench]) #peek{top:var(--bar,0px);height:calc(100dvh - va
 
 .note .prose{max-width:66ch} .diff.wrap{width:auto} .diff.wrap>div:not(.note){white-space:pre-wrap;overflow-wrap:anywhere;grid-template-columns:46px 46px minmax(0,1fr) auto;contain-intrinsic-height:auto 21px} .diff.new.wrap>div:not(.note){grid-template-columns:46px minmax(0,1fr) auto}
 
+/* ---------- behaviour changes: a table, and one card per change where there is no room for four columns ---------- */
+.changes{container-type:inline-size} .changes .head{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;margin-bottom:4px} .changes .head h2{margin:0} .changes table{margin-top:14px}
+.changes table{width:100%;table-layout:fixed;border-collapse:collapse;border-top:1px solid var(--line)} .changes tbody{border-bottom:1px solid var(--line)}
+.changes :is(th,td){padding:12px 16px 0 0;text-align:left;vertical-align:top;font-weight:400} .changes thead th{padding-block:9px;font-size:13px;color:var(--soft)} .changes tbody th,.changes .after{font-weight:600} .changes .more td{padding:8px 0 14px} .changes .more .row+.row{margin-top:6px;font-size:13.5px}
+@container (max-width:620px){
+  .changes thead{display:none} .changes :is(table,tbody,tr,th,td){display:block} .changes tbody{padding:12px 0} .changes :is(th,td){padding:0 0 6px} .changes .more td{padding:4px 0 0}
+  .changes td[data-name]{display:grid;grid-template-columns:62px minmax(0,1fr);gap:10px} .changes td[data-name]::before{content:attr(data-name);color:var(--soft);font-size:13px;font-weight:400;line-height:1.8}
+}
+
 /* ---------- screens, listen, looks ---------- */
 .shots{display:flex;flex-wrap:wrap;gap:32px;align-items:flex-start} .shots figure{margin:0;flex:0 1 auto;max-width:min(100%,460px)} .shots img,.shots video{display:block;max-width:100%;max-height:560px;border:1px solid var(--line);border-radius:min(var(--round),6px)} .zoom{cursor:zoom-in} .zoom[aria-expanded=true]{cursor:zoom-out} .zoom[aria-expanded=true] img{max-height:none} .shots figure:has([aria-expanded=true]){flex-basis:100%;max-width:100%} figcaption{margin:6px 0 8px;font-size:14.5px} figcaption ul{padding-left:18px}
 .player{display:flex;flex-wrap:wrap;gap:8px;align-items:center} .player .main{min-width:88px} .para{display:block;width:100%;padding:12px 16px;border-radius:var(--round);max-width:74ch;line-height:1.7;font-size:16px} .para.on{background:var(--wash)}
@@ -354,6 +363,8 @@ function needs() {
   const serious = [...review.findings].filter(f => f.severity !== "low").sort((a, b) => rank[a.severity] - rank[b.severity]), minor = review.findings.length - serious.length;
   for (const f of serious.slice(0, 5)) add(f.severity, "problem", rich(f.title), base(f.path) + (f.line ? `, line ${f.line}` : "") + (f.confidence === "plausible" ? ". Not confirmed" : ""), f.severity, byPath.has(f.path) ? () => peek(f.path, f.line) : () => show("Findings"));
   if (serious.length > 5 || minor) add("low", "problem", serious.length > 5 ? plural(serious.length - 5 + minor, "more finding") : plural(minor, "minor finding"), "", "", () => show("Findings"));
+  const wide = Object.keys(KINDS).map(kind => [kind, review.behaviour_changes.filter(c => c.kind === kind && everyone(c))]).filter(([, list]) => list.length), unsaid = wide.flatMap(([, list]) => list).filter(c => !c.stated).length;
+  if (wide.length) add(unsaid ? "medium" : "gap", unsaid ? "problem" : "gap", wide.map(([kind, list]) => plural(list.length, kind + " change")).join(" and ") + (wide.length === 1 && wide[0][1].length === 1 ? " affects" : " affect") + " all users", unsaid ? `${unsaid} not mentioned in the description` : "Check that each one is wanted", "", () => show("Behaviour"));
   if (failing.length) add("failed", "problem", plural(failing.length, "automated check") + " did not pass", failing.slice(0, 3).map(c => c.name).join(", "), "", null);
   if (checks.running.length) add("gap", "gap", plural(checks.running.length, "automated check") + " had not finished", checks.running.slice(0, 3).map(c => c.name).join(", "), "", null);
   const bad = review.tests.filter(t => t.result === "failed"), idle = review.tests.filter(t => t.result === "not run");
@@ -428,6 +439,59 @@ function drawEdges() {
     n.classList.toggle("on", n.dataset.node === current);
     n.classList.toggle("near", near.has(n.dataset.node));
   });
+}
+// ---------- behaviour changes ----------
+const KINDS = {
+  business: ["What people will notice", "For anyone who uses the product."],
+  technical: ["What code, services and operators will notice", "For whoever calls this code, runs it or deploys it."],
+};
+const COLUMNS = ["Where", "Case", "Before", "After"], everyone = c => c.affects === "all users", always = c => c.switch.trim().toLowerCase() === "none";
+const words = c => el("span", {}, rich(c));
+// The roles are spelled out because a table laid out as cards is no longer read as a table.
+function changeTable(list, more) {
+  return el("table", {role: "table"}, el("thead", {role: "rowgroup"}, el("tr", {role: "row"}, COLUMNS.map(name => el("th", {role: "columnheader", scope: "col"}, name)))),
+    list.map(c => el("tbody", {role: "rowgroup"},
+      el("tr", {role: "row"}, el("th", {role: "rowheader", scope: "row"}, rich(c.where)), el("td", {role: "cell", "data-name": "Case"}, words(c.case)), el("td", {role: "cell", "data-name": "Before"}, words(c.before)), el("td.after", {role: "cell", "data-name": "After"}, words(c.after))),
+      el("tr.more", {role: "row"}, el("td", {role: "cell", colSpan: 4}, more(c))))));
+}
+function behaviour() {
+  return Object.entries(KINDS).map(([kind, [title, about]]) => {
+    const list = review.behaviour_changes.filter(c => c.kind === kind);
+    if (!list.length) return el("div.prose", {}, el("h2", {}, title), el("p", {}, "No changes. ", rich(review.no_behaviour_changes[kind])));
+    return el("div.changes", {id: "changes-" + kind}, el("div.head", {}, el("h2", {}, title), el("button.btn", {"aria-label": `Save “${title}” as an image`, onclick: e => saveImage(e.currentTarget, kind, title, list)}, "Save as image")), none(about),
+      changeTable(list, c => {
+        const at = c.after_at?.match(/^(.+):(\d+)$/);
+        return [el("div.row", {}, tag(c.affects), always(c) ? tag("live on deploy") : el("span.soft", {}, "Controlled by ", rich(c.switch)), !c.stated && tag("not in the description", "medium")),
+          el("div.row", {}, c.before_at && el("span.soft", {}, "before: ", el("code", {}, c.before_at)), at && el("span.soft", {}, "after: ", fileLink(at[1], +at[2])))];
+      }));
+  });
+}
+// A picture for people who will not open this page, so it has no file names, and looks the same whatever look is chosen.
+const PICTURE = `*{box-sizing:border-box}
+.picture{width:1200px;padding:44px 48px;background:#fff;color:#16191d;font:18px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-wrap:anywhere} p{margin:0;color:#545b64} h1{margin:0 0 6px;font-size:30px;line-height:1.25}
+table{width:100%;margin:26px 0;table-layout:fixed;border-collapse:collapse;border-top:2px solid #16191d} tbody{border-bottom:1px solid #d9dde2} th,td{padding:14px 20px 0 0;text-align:left;vertical-align:top;font-weight:400}
+thead th{padding:10px 0;color:#545b64;font-size:16px} tbody th,.after{font-weight:600} .more td{padding:6px 0 14px;color:#545b64;font-size:16px} code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9em}`;
+async function saveImage(button, kind, title, list) {
+  const card = el("div.picture", {}, el("h1", {}, title), el("p", {}, pr.title),
+    changeTable(list, c => [everyone(c) ? "Affects all users. " : "Only for people using the new feature. ", ...(always(c) ? ["Live as soon as it ships."] : ["Controlled by ", ...rich(c.switch), "."])]),
+    el("p", {}, `${pr.repo}, at commit ${pr.head.slice(0, 7)}`));
+  // Measured in a shadow root, where the page's own styles do not reach it.
+  const host = el("div", {style: "position:fixed;left:-9999px;top:0"}), style = el("style", {}, PICTURE);
+  host.attachShadow({mode: "open"}).append(style, card);
+  document.body.append(host);
+  const width = 1200, height = Math.ceil(card.getBoundingClientRect().height);
+  host.remove();
+  try {
+    // XML allows no control characters, not even escaped.
+    const markup = [style, card].map(n => new XMLSerializer().serializeToString(n)).join("").replace(/[\0-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g, "");
+    const image = new Image(), paper = el("canvas"), scale = Math.min(2, 16000 / height, Math.sqrt(16e6 / (width * height)));   // what Safari on a phone can hold
+    image.src = "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><foreignObject width="100%" height="100%">${markup}</foreignObject></svg>`);
+    await image.decode();
+    paper.width = width * scale; paper.height = height * scale;
+    paper.getContext("2d").drawImage(image, 0, 0, paper.width, paper.height);
+    el("a", {href: paper.toDataURL("image/png"), download: `${kind}-changes-${pr.head.slice(0, 7)}.png`}).click();
+    say("Image saved.");
+  } catch { button.disabled = true; button.textContent = "Could not save. Take a screenshot"; say(button.textContent); }
 }
 const fileList = () => [el("div.row", {style: "justify-content:space-between"}, el("h2", {style: "margin:0"}, "Every changed file, in one sentence"), (() => { const menu = orderMenu(); menu.classList.add("btn"); return menu; })()), el("ol.rows", {id: "files"})];
 const finding = f => [el("div.title", {}, tag(f.severity), el("h3", {}, rich(f.title)), f.confidence === "plausible" && tag("not confirmed", "plausible")), el("p.prose", {}, rich(f.detail))];
@@ -628,7 +692,7 @@ function tools() {
   $("looks").append(el("h2", {}, "Look"), el("p.soft", {}, brand.source ? ["“This project” uses the colour in ", el("code", {}, brand.source), "."] : "“This project” gets its colour from the repository’s name."),
     el("fieldset.choices", {}, el("legend.hide", {}, "Look"), choice("look", LOOKS, document.body.dataset.look, setLook, key => el("span.swatch", {"data-look": key, "aria-hidden": "true"}, el("i"), el("i")))),
     el("button.btn", {onclick: () => $("looks").hidePopover()}, "Done"));
-  const keys = [["J", "Next file"], ["K", "Previous file"], ["X", "Mark reviewed and go on"], ["1 to 7", "Open a slice"], ["/", "Find a file"], ["Esc", "Close the diff"], ["?", "Show this list"]];
+  const keys = [["J", "Next file"], ["K", "Previous file"], ["X", "Mark reviewed and go on"], ["1 to 8", "Open a slice"], ["/", "Find a file"], ["Esc", "Close the diff"], ["?", "Show this list"]];
   $("help").append(el("h2", {id: "help-title"}, "Keys"), el("dl", {}, keys.flatMap(([k, what]) => [el("dt", {}, el("kbd", {}, k)), el("dd", {}, what)])),
     el("label", {}, el("input", {type: "checkbox", checked: keep.get("keys", "on") === "on", onchange: e => keep.set("keys", e.target.checked ? "on" : "off")}), "Use single-key shortcuts"),
     el("button.btn.main", {onclick: () => $("help").close()}, "Close"));
@@ -676,7 +740,7 @@ for (const what of ["pointerdown", "keydown", "scroll", "resize"]) addEventListe
 
 // ---------- slices, in the order the guided layout walks them ----------
 const minutes = Math.max(1, Math.round(review.listen.join(" ").split(/\s+/).length / 150));
-const SLICES = [["Overview", overview, ""], ["Findings", findings, String(review.findings.length)], ["Files", fileList, ""], ["Map", map, ""],
+const SLICES = [["Overview", overview, ""], ["Behaviour", behaviour, String(review.behaviour_changes.length || "none")], ["Findings", findings, String(review.findings.length)], ["Files", fileList, ""], ["Map", map, ""],
   ["Tests", tests, !review.tests.length ? "none" : ran ? `${ran}/${review.tests.length} run` : "not run"], ["Screens", screens, review.screens.length ? String(review.screens.length) : "none"], ["Listen", listen, minutes + " min"]];
 let slice = "Overview";
 function drawNext() {
