@@ -52,7 +52,7 @@ It prints a size triage and the output folder, which holds `pr.json` (files, che
 
 **6. Map the tests.** For each suite: the command, what it verifies in plain words, and which changed files it covers. Read the assertions: a test that mocks the thing it names covers nothing. Pick checks to suit the kind of app ([VERIFY.md](VERIFY.md)).
 
-**7. Look at the screen.** If the change can alter anything a user sees, do not skip this. It needs a running app, so ask the user which they have: a local setup you may start (rule 3), or a staging or preview link that runs this pull request's code. If they have neither, offer the `local-setup` skill. Then record it at phone, tablet and desktop size, and have separate critics inspect the result ([VERIFY.md](VERIFY.md#user-interfaces)). If there is no UI, or neither is available, give the reason in `no_screens`.
+**7. Look at the screen.** If the change can alter anything a user sees, do not skip this. It needs a running app, so ask the user which they have: a local setup you may start (rule 3), or a staging or preview link that runs this pull request's code. If they have neither, offer the `local-setup` skill. Then record it at phone, tablet and desktop size, photograph the old version the same way, so the page can show before and after, and have separate critics inspect the result ([VERIFY.md](VERIFY.md#user-interfaces)). If there is no UI, or neither is available, give the reason in `no_screens`.
 
 **8. Build.** Write `review.json` in the output folder, following [REVIEW-FORMAT.md](REVIEW-FORMAT.md), then:
 
@@ -60,7 +60,7 @@ It prints a size triage and the output folder, which holds `pr.json` (files, che
 python3 <skill-dir>/scripts/pr_slices.py build <output folder>
 ```
 
-It rejects a missing summary, an unknown path, a line that does not exist, a review of an older commit, or a review that skips business or technical changes. Fix the review, never the check. It also lists changed source files no test covers, visual changes with no screenshots, map files with no connection, and which finding covers each change that the description leaves out. Check that each of those is about that change. Treat untested risky code as a finding, and close the other gaps or say why not.
+It rejects a missing summary, an unknown path, a line that does not exist, a review of an older commit, or a review that skips business or technical changes. Fix the review, never the check. It also lists changed source files no test covers, visual changes with no screenshots, screens with no picture of the old version, map files with no connection, and which finding covers each change that the description leaves out. Check that each of those is about that change. Treat untested risky code as a finding, and close the other gaps or say why not.
 
 **9. Hand over.** Open `index.html` for the user, or give its full path if you cannot. Reply with the recommendation, what changes for all users, the findings by severity, and what was not checked, in under 200 words. If the PR is already merged or closed, call the fixes follow-ups. Then invite questions: "how does X work?", "what happens if Y fails?". Answer from the code with `path:line`, and add anything new you find to the review.
 

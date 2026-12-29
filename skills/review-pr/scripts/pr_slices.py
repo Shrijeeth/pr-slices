@@ -369,7 +369,7 @@ AFFECTS = ("all users", "new feature only")
 SHAPE = {  # field: (type, required)
     "head": (str, True), "summary": (str, True), "recommendation": (str, True), "scope": (dict, True),
     "files": (dict, True), "layers": (list, True), "edges": (list, False), "findings": (list, True),
-    "tests": (list, True), "screens": (list, False), "no_screens": (str, False), "listen": (list, True), "not_checked": (list, True),
+    "tests": (list, True), "screens": (list, False), "no_screens": (str, False), "no_before": (str, False), "listen": (list, True), "not_checked": (list, True),
     "behaviour_changes": (list, False), "no_behaviour_changes": (dict, False),
 }
 ITEMS = {  # list field: {item field: (type, required)}
@@ -379,7 +379,7 @@ ITEMS = {  # list field: {item field: (type, required)}
                  "title": (str, True), "detail": (str, True)},
     "tests": {"suite": (str, True), "command": (str, True), "result": (str, True), "verifies": (list, True),
               "covers": (list, True)},
-    "screens": {"name": (str, True), "image": (str, True), "video": (str, False), "issues": (list, True)},
+    "screens": {"name": (str, True), "image": (str, True), "before": (str, False), "video": (str, False), "issues": (list, True)},
     "behaviour_changes": {"kind": (str, True), "where": (str, True), "case": (str, True), "before": (str, True),
                           "after": (str, True), "affects": (str, True), "switch": (str, True), "stated": (bool, True),
                           "before_at": (str, False), "after_at": (str, False)},
@@ -488,11 +488,12 @@ def check_review(review, facts, out):
             changed(path, f"tests[{n}].covers")
     for n, screen in enumerate(review.get("screens") or []):
         check_strings(screen["issues"], f"screens[{n}].issues", errors)
-        full = inside(out, screen["image"])
-        if not full or not os.path.isfile(full) or not image_type(full):
-            errors.append(f"screens[{n}]: {screen['image']!r} is not a PNG, JPEG or WebP inside {out}")
-        elif os.path.getsize(full) > MAX_IMAGE_BYTES:
-            errors.append(f"screens[{n}]: {screen['image']!r} is over {MAX_IMAGE_BYTES // 1_000_000} MB")
+        for picture in filter(None, (screen["image"], screen.get("before"))):
+            full = inside(out, picture)
+            if not full or not os.path.isfile(full) or not image_type(full):
+                errors.append(f"screens[{n}]: {picture!r} is not a PNG, JPEG or WebP inside {out}")
+            elif os.path.getsize(full) > MAX_IMAGE_BYTES:
+                errors.append(f"screens[{n}]: {picture!r} is over {MAX_IMAGE_BYTES // 1_000_000} MB")
         if screen.get("video") is not None:
             full = inside(out, screen["video"])
             if not full or not os.path.isfile(full) or not video_type(full):
@@ -503,6 +504,8 @@ def check_review(review, facts, out):
         errors.append("`listen` needs at least one paragraph")
     if bool(review.get("screens")) == bool((review.get("no_screens") or "").strip()):
         errors.append("give either `screens`, or `no_screens` with the reason there are none")
+    if (review.get("no_before") or "").strip() and all(screen.get("before") for screen in review.get("screens") or []):
+        errors.append("`no_before` is for screens without a `before`, and there are none")
     for n, row in enumerate(review.get("behaviour_changes") or []):
         one_of(row["kind"], KINDS, f"behaviour_changes[{n}]")
         one_of(row["affects"], AFFECTS, f"behaviour_changes[{n}]")
@@ -682,7 +685,9 @@ def page_data(review, facts, out):
     screens = []
     for screen in review.get("screens") or []:
         image, video = inside(out, screen["image"]), screen.get("video") and inside(out, screen["video"])
+        before = screen.get("before") and inside(out, screen["before"])
         screens.append({**screen, "image": data_url(image, image_type(image)),
+                        "before": data_url(before, image_type(before)) if before else None,
                         "video": data_url(video, video_type(video)) if video else None})
     return {
         "pr": {k: facts[k] for k in ("repo", "url", "title", "author", "state", "base_name", "head_name", "head",
@@ -739,6 +744,10 @@ def build(args):
         print("these files can change what a user sees, but there are no screenshots:")
         print("\n".join("  " + path for path in data["visual"]))
         print("ask the user for a local run, or a staging or preview link that runs this commit")
+    unpaired = [screen["name"] for screen in review.get("screens") or [] if not screen.get("before")]
+    if unpaired and not (review.get("no_before") or "").strip():
+        print("screens with no picture of the old version (add `before`, or say why in `no_before`):")
+        print("\n".join("  " + name for name in unpaired))
     if data["uncovered"]:
         print("source files no listed test covers:")
         print("\n".join("  " + path for path in data["uncovered"]))
