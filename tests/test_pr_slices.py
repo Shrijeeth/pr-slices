@@ -235,6 +235,8 @@ class ReviewTest(Repo):
             "is not a PNG": {"screens": [{"name": "Phone", "image": "../app/logo.png", "issues": []}]},
             "is not a WebM": {"screens": [{"name": "Phone", "image": "a.png", "video": "../app/logo.png", "issues": []}]},
             "give either `screens`": {"no_screens": " "},
+            "before.png' is not a PNG": {"screens": [{"name": "Phone", "image": "a.png", "before": "before.png", "issues": []}]},
+            "`no_before` is for screens without a `before`": {"no_before": "New page."},
         }
         for expected, change in cases.items():
             with self.subTest(expected):
@@ -384,6 +386,23 @@ class BuildTest(Repo):
         self.assertTrue(files["src/app.py"]["patch"][0].startswith("@@"))
         self.assertEqual(data["uncovered"], ["src/copy.html", "src/new ünï.py"])
         self.assertIn("src/copy.html", stdout)
+
+    def test_old_pictures_reach_the_page_and_missing_ones_are_pointed_out(self):
+        put(self.out, "screens/phone.png", PNG)
+        put(self.out, "screens/before/phone.png", PNG + b"old")
+        both = {"name": "Phone", "image": "screens/phone.png", "before": "screens/before/phone.png", "issues": []}
+        new = {"name": "Tablet", "image": "screens/phone.png", "issues": []}
+        said = "screens with no picture of the old version (add `before`, or say why in `no_before`):\n  Tablet"
+        for screens, reason, expected in (([both], None, False), ([both, new], None, True), ([both, new], "New page.", False)):
+            with self.subTest(reason=reason, screens=len(screens)):
+                code, stdout, stderr = self.build(self.review(no_screens=None, screens=screens, no_before=reason))
+                self.assertEqual(code, 0, stderr)
+                self.assertEqual(said in stdout, expected, stdout)
+        with open(os.path.join(self.out, "index.html"), encoding="utf-8") as handle:
+            shown = json.loads(handle.read().split('id="data">')[1].split("</script>")[0])["review"]["screens"]
+        self.assertTrue(shown[0]["before"].startswith("data:image/png;base64,") and shown[0]["before"] != shown[0]["image"])
+        self.assertIsNone(shown[1]["before"])
+        self.assertIn("`no_before` is for", self.errors(no_screens=None, screens=[both], no_before="New page."))
 
     def test_build_points_out_missing_pictures_and_connections(self):
         code, stdout, stderr = self.build(self.review(edges=[]))

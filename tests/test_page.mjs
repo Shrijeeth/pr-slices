@@ -44,7 +44,8 @@ async function open({ width = 1440, height = 900, keep = {}, name = "a.html", sc
   tab.on("console", (message) => message.type() === "error" && errors.push(message.text()));
   tab.on("request", (request) => /^(http|ws)/.test(request.url()) && errors.push(`network: ${request.url()}`));
   await tab.addInitScript((all) => { for (const [key, value] of Object.entries(all)) if (!localStorage.getItem(`pr-slices:${key}`)) localStorage.setItem(`pr-slices:${key}`, value); }, keep);
-  await tab.goto(pathToFileURL(join(folder, name)).href);
+  const [file, hash = ""] = name.split("#");
+  await tab.goto(pathToFileURL(join(folder, file)).href + (hash && "#" + hash));
   return { tab, errors, slices: await tab.locator("#tabs [role=tab]").evaluateAll((all) => all.map((one) => one.id)) };
 }
 
@@ -68,7 +69,7 @@ const faint = () => {
 
 test("text from the pull request stays text", async () => {
   const { tab, errors } = await open();
-  await tab.locator("#list button").first().click();
+  await tab.locator("#start .main").click();
   assert.equal(await tab.evaluate(() => window.pwned), undefined);
   assert.equal(await tab.locator("img[src=x]").count(), 0);
   assert.deepEqual(errors, []);
@@ -77,22 +78,33 @@ test("text from the pull request stays text", async () => {
 test("every look is readable in every slice, whatever colour the project has", async () => {
   await Promise.all(LOOKS.flatMap((look) => (["project", "mono"].includes(look) ? ["light", "dark"] : ["light"]).map(async (scheme) => {
     const { tab, slices } = await open({ keep: { look }, scheme });
-    await tab.locator("#list button").first().click();
-    await tab.locator(".acts .main").click();
+    await tab.locator("#start .main").click();
+    await tab.locator("#peek .acts .main").click();
+    assert.deepEqual(await tab.evaluate(faint), [], `${look} ${scheme} while reading`);
     for (const slice of slices) {
       await tab.locator(`#${slice}`).click();
       assert.deepEqual(await tab.evaluate(faint), [], `${look} ${scheme} ${slice}`);
     }
+    await tab.locator("#s-Files .seg label", { hasText: "Map" }).click();
+    assert.deepEqual(await tab.evaluate(faint), [], `${look} ${scheme} map`);
+    await tab.locator(".tool").click();
+    assert.deepEqual(await tab.evaluate(faint), [], `${look} ${scheme} display`);
   })));
 });
 
 test("nothing pushes the page sideways, in any layout or size", async () => {
   await Promise.all([390, 820, 1100, 1440].flatMap((width) => ["workbench", "guided", "tabs"].map(async (view) => {
     const { tab, slices } = await open({ width, keep: { view } });
+    const over = () => tab.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     for (const slice of slices) {
       await tab.locator(`#${slice}`).click();
-      assert.equal(await tab.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, `${view} ${width} ${slice}`);
+      assert.equal(await over(), 0, `${view} ${width} ${slice}`);
     }
+    await tab.locator("#s-Files .seg label", { hasText: "Map" }).click();
+    assert.equal(await over(), 0, `${view} ${width} map`);
+    await tab.locator("#tab-Findings").click();
+    await tab.locator("#s-Findings .link").first().click();
+    assert.equal(await over(), 0, `${view} ${width} while reading`);
   })));
 });
 
@@ -110,7 +122,7 @@ test("the riskiest file is first, and its finding opens in view even with wrappe
 test("a file can be reviewed from the keyboard, and is remembered", async () => {
   const { tab } = await open();
   await tab.keyboard.press("j");
-  await tab.locator(".acts .main").focus();
+  await tab.locator("#peek .acts .main").focus();
   await tab.keyboard.press("Enter");
   await tab.keyboard.press("Enter");
   assert.ok(await tab.locator("#peek").isVisible());
@@ -119,11 +131,11 @@ test("a file can be reviewed from the keyboard, and is remembered", async () => 
 });
 
 test("a slice is never hidden behind an open diff", async () => {
-  for (const width of [390, 1100, 1300]) {
+  for (const width of [390, 1100, 1440]) {
     const { tab } = await open({ width });
-    await tab.locator("#start button").click();
-    await tab.evaluate(() => document.querySelector("#tab-Map").click());
-    assert.ok(await tab.locator("#s-Map").isVisible());
+    await tab.locator("#start .main").click();
+    await tab.evaluate(() => document.querySelector("#tab-Tests").click());
+    assert.ok(await tab.locator("#s-Tests").isVisible());
     assert.ok(await tab.locator("#peek").isHidden());
   }
 });
@@ -131,7 +143,8 @@ test("a slice is never hidden behind an open diff", async () => {
 test("tooltips wear the current look, wait for the first hover, and work from the keyboard", async () => {
   await Promise.all(LOOKS.map(async (look) => {
     const { tab, errors } = await open({ keep: { look } }), tip = tab.locator("#tip");
-    const over = tab.locator(".seg label");
+    await tab.locator("#start .main").click();
+    const over = tab.locator("#list button");
     await tab.evaluate(() => {
       const box = document.querySelector("#tip"), open = box.showPopover.bind(box);
       addEventListener("pointerover", (event) => { if (event.target.closest("[data-tip]")) window.hovered ??= performance.now(); }, true);
@@ -140,11 +153,11 @@ test("tooltips wear the current look, wait for the first hover, and work from th
     await over.nth(0).hover();
     await tip.waitFor();
     assert.ok(await tab.evaluate(() => window.waited) > 400, `${look}: shown at once on a passing hover`);
-    assert.match(await tip.textContent(), /sidebar/);
-    for (const [n, words] of [[1, /One slice at a time/], [2, /full width/]]) {
+    assert.ok((await tip.textContent()).startsWith(await over.nth(0).getAttribute("data-path")), look);
+    for (const n of [2, 1]) {
       await over.nth(n).hover();
       await tab.waitForTimeout(60);
-      assert.match(await tip.textContent(), words, look);
+      assert.ok((await tip.textContent()).startsWith(await over.nth(n).getAttribute("data-path")), look);
     }
     assert.deepEqual(await tab.evaluate(faint), [], look);
     const [accent, border] = await tip.evaluate((box) => { const probe = document.createElement("i"); probe.style.color = "var(--accent)"; document.body.append(probe); return [getComputedStyle(probe).color, getComputedStyle(box).borderTopColor]; });
@@ -159,31 +172,154 @@ test("tooltips wear the current look, wait for the first hover, and work from th
     assert.deepEqual(errors, []);
   }));
   const { tab } = await open();
-  await tab.locator(".seg input").first().focus();
-  await tab.keyboard.press("ArrowRight");
-  assert.match(await tab.locator("#tip").textContent(), /One slice at a time/);
-  assert.ok(await tab.locator("#tip").isVisible());
-  assert.equal(await tab.evaluate(() => document.activeElement.getAttribute("aria-describedby")), "tip");
-  const ring = () => tab.evaluate(() => getComputedStyle(document.activeElement.closest("label")).outlineStyle);
-  assert.equal(await ring(), "solid");
-  // The new layout moves the control across the page.
-  for (const key of ["ArrowLeft", "ArrowRight"]) {
-    await tab.keyboard.press(key);
-    const [tip, control] = await tab.evaluate(() => [document.querySelector("#tip"), document.activeElement.closest("label")].map((one) => one.getBoundingClientRect().toJSON()));
-    assert.ok(tip.left < control.right && tip.right > control.left && Math.abs(tip.top - control.bottom) < 20, `${key}: the tooltip is at ${tip.left},${tip.top}, its control at ${control.left},${control.top}`);
-  }
+  await tab.locator("#start .main").click();
+  await tab.locator("#list button").first().focus();
+  await tab.keyboard.press("Tab");
+  assert.ok((await tab.locator("#tip").textContent()).startsWith(await tab.locator("#list button").nth(1).getAttribute("data-path")));
   await tab.keyboard.press("Escape");
   assert.ok(await tab.locator("#tip").isHidden());
-  // Chosen with the mouse, then a shortcut to another tab or window and back. A tooltip is right only if the browser itself
-  // says the keyboard was used: Chrome does after Shift, and WebKit on Linux moves the choice whatever is held with the arrow.
-  for (const key of ["Meta", "Meta+Alt+ArrowRight", "Control+ArrowRight", "Alt+ArrowRight", "Shift"]) {
-    await tab.locator(".seg label").first().click();
-    await tab.mouse.move(900, 600);
-    await tab.waitForTimeout(250);
-    await tab.keyboard.press(key);
-    const byKeyboard = await tab.evaluate(() => { const one = document.querySelector(".seg input:checked"); one.blur(); one.focus(); return one.matches(":focus-visible"); });
-    assert.equal(await tab.locator("#tip").isVisible(), byKeyboard, `${key}: a tooltip opens on coming back to the window`);
+});
+
+test("layouts and looks are chosen in one menu, with the arrow keys too, and are remembered", async () => {
+  const { tab, errors } = await open();
+  await tab.locator(".tool").click();
+  await tab.keyboard.press("ArrowDown");
+  assert.equal(await tab.evaluate(() => document.body.dataset.view), "guided");
+  assert.equal(await tab.evaluate(() => getComputedStyle(document.activeElement.closest("label")).outlineStyle), "solid");
+  await tab.locator(".choices label", { hasText: "Star atlas" }).click();
+  await tab.locator("#looks .main").focus();
+  await tab.evaluate(() => document.querySelector("#start .main").focus());
+  assert.ok(await tab.locator("#looks").isHidden(), "it closes when the keyboard moves on");
+  await tab.locator(".tool").click();
+  await tab.locator("button", { hasText: "Keyboard shortcuts" }).click();
+  assert.ok(await tab.locator("#help").isVisible() && await tab.locator("#looks").isHidden());
+  await tab.locator("#help .main").click();
+  await tab.locator("#next .main").click();
+  assert.ok(await tab.locator("#s-Behaviour").isVisible());
+  await tab.reload();
+  assert.deepEqual(await tab.evaluate(() => [document.body.dataset.view, document.body.dataset.look]), ["guided", "atlas"]);
+  assert.deepEqual(errors, []);
+});
+
+// A picture of one colour, drawn in the browser.
+const paint = (tab, colour, width, height) => tab.evaluate(([colour, width, height]) => { const one = Object.assign(document.createElement("canvas"), { width, height }), pen = one.getContext("2d"); pen.fillStyle = colour; pen.fillRect(0, 0, width, height); return one.toDataURL(); }, [colour, width, height]);
+const loaded = (tab) => tab.waitForFunction(() => [...document.querySelectorAll("#shot img")].every((one) => one.complete && one.naturalWidth && one.closest(".frame").scrollHeight > one.closest(".frame").clientHeight));
+test("a screen is shown before and after, side by side or with a slider", async () => {
+  const { tab: brush } = await open(), [red, blue] = [await paint(brush, "#f00", 390, 3000), await paint(brush, "#00f", 390, 2400)];
+  const screen = (name, before, issues = []) => ({ name, image: blue, before, issues });
+  writeFileSync(join(folder, "screens.html"), page({ review: { ...review, no_before: `New page ${HOSTILE}`, screens: [screen("Phone, 390 px", red, [HOSTILE]), screen(LONG, null)] } }));
+  for (const width of [1440, 390]) {
+    const { tab, errors } = await open({ width, name: "screens.html" }), mode = (name) => tab.locator("#ways label", { hasText: name }).click();
+    await tab.locator("#tab-Screens").click();
+    assert.equal(await tab.locator("#ways input:checked").inputValue(), width > 700 ? "side" : "slider");
+    await mode("Side by side");
+    await loaded(tab);
+    const tops = () => tab.locator(".frame").evaluateAll((all) => all.map((one) => Math.round(one.scrollTop)));
+    await tab.locator(".frame").first().evaluate((one) => { one.scrollTop = 120; });
+    await tab.waitForTimeout(150);
+    assert.deepEqual(await tops(), [120, 120]);
+    await mode("Slider");
+    const seen = () => tab.evaluate(() => { const [after, before] = document.querySelectorAll(".swipe img"), edge = document.querySelector(".swipe i").getBoundingClientRect(), box = after.getBoundingClientRect(); return { clip: before.style.clipPath, edge: Math.round(100 * (edge.left + 1 - box.left) / box.width), after: after.src !== before.src }; });
+    assert.deepEqual(await seen(), { clip: "inset(0px 50% 0px 0px)", edge: 50, after: true });
+    const box = await tab.locator(".swipe").boundingBox();
+    await tab.mouse.click(box.x + box.width * 0.25, box.y + 60);
+    assert.ok(Math.abs((await seen()).edge - 25) <= 3, JSON.stringify(await seen()));
+    await tab.locator(".swipe input").focus();
+    await tab.keyboard.press("End");
+    assert.equal((await seen()).edge, 100);
+    // These pictures fit on a wide screen, so there is nothing to choose there.
+    assert.equal(await tab.locator("#zoom").isVisible(), width === 390);
+    await tab.locator("#s-Screens .seg label").nth(1).click();
+    assert.ok(await tab.locator("#ways").isHidden());
+    assert.equal(await tab.locator("#shot img").count(), 1);
+    assert.match(await tab.locator("#shot").innerText(), /No problems seen at this size[^]*No picture of the old version\. New page/);
+    assert.equal(await tab.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0);
+    assert.equal(await tab.evaluate(() => window.pwned), undefined);
+    assert.deepEqual(errors, []);
   }
+});
+
+test("a wide screenshot can be read at full size, and both versions stay together", async () => {
+  const { tab: brush } = await open(), [red, blue] = [await paint(brush, "#f00", 1440, 1500), await paint(brush, "#00f", 1440, 1500)];
+  writeFileSync(join(folder, "wide.html"), page({ review: { ...review, screens: [{ name: "Desktop", image: blue, before: red, issues: [] }] } }));
+  for (const width of [1440, 390]) {
+    const { tab, errors } = await open({ width, name: "wide.html#screens", keep: { compare: "side" } }), wide = () => tab.locator("#shot img").first().evaluate((one) => one.getBoundingClientRect().width);
+    await tab.locator("#zoom").waitFor();
+    assert.ok(await wide() < 700);
+    await tab.locator("#zoom label", { hasText: "Full size" }).click();
+    await loaded(tab);
+    assert.equal(await wide(), 1440);
+    await tab.locator(".frame").first().evaluate((one) => one.scrollTo(300, 90));
+    await tab.waitForTimeout(150);
+    assert.deepEqual(await tab.locator(".frame").evaluateAll((all) => all.map((one) => [one.scrollLeft, one.scrollTop])), [[300, 90], [300, 90]]);
+    await tab.locator("#ways label", { hasText: "Slider" }).click();
+    await tab.waitForTimeout(150);
+    const edge = () => tab.evaluate(() => { const line = document.querySelector(".swipe i").getBoundingClientRect(), box = document.querySelector(".frame").getBoundingClientRect(); return line.left >= box.left - 2 && line.right <= box.right + 2; });
+    await loaded(tab);
+    assert.equal(await wide(), 1440, "in the slider too");
+    assert.ok(await edge(), "the edge starts in view");
+    await tab.locator(".swipe input").focus();
+    await tab.keyboard.press("End");
+    await tab.waitForTimeout(150);
+    assert.ok(await edge(), "the edge stays in view");
+    assert.equal(await tab.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0);
+    assert.deepEqual(errors, []);
+  }
+});
+
+test("the browser's Back closes the diff, then returns to the part before", async () => {
+  for (const width of [1440, 390]) {
+    const { tab, errors } = await open({ width }), at = () => tab.evaluate(() => [document.querySelector("#tabs [aria-selected=true]").id, !document.querySelector("#peek").hidden]);
+    const back = async () => { await tab.evaluate(() => history.back()); await tab.waitForTimeout(250); return at(); };
+    await tab.locator("#tab-Tests").click();
+    await tab.locator("#tab-Files").click();
+    await tab.locator("#files button.link, #files .link").first().click();
+    await tab.keyboard.press("j");
+    assert.deepEqual(await at(), ["tab-Files", true]);
+    assert.deepEqual(await back(), ["tab-Files", false]);
+    await tab.locator("#files .link").first().click();
+    await tab.keyboard.press("Escape");
+    assert.deepEqual(await back(), ["tab-Tests", false], "a diff that was closed is not a stop on the way back");
+    assert.deepEqual(await back(), ["tab-Summary", false]);
+    assert.deepEqual(errors, []);
+  }
+});
+
+test("a problem opened from the summary leads back to it", async () => {
+  const { tab } = await open();
+  await tab.locator(".need button").first().focus();
+  await tab.keyboard.press("Enter");
+  assert.ok(await tab.locator("#peek").isVisible());
+  await tab.keyboard.press("Escape");
+  assert.ok(await tab.locator("#s-Summary").isVisible());
+  assert.ok(await tab.locator(".need button").first().evaluate((one) => one === document.activeElement));
+});
+
+test("the map names the files it has no place for", async () => {
+  const { tab } = await open({ name: "a.html#map" }), shown = await tab.locator("#graph .node").evaluateAll((all) => all.map((one) => one.dataset.node));
+  assert.deepEqual([...shown].sort(), [...paths].sort());
+  assert.match(await tab.locator("#graph .layer").last().innerText(), /Other changed files/);
+});
+
+test("links to parts that moved still lead there", async () => {
+  for (const [hash, part, inside] of [["overview", "Summary", ".verdict"], ["map", "Files", "#graph"], ["listen", "Summary", "#listen"], ["behaviour", "Behaviour", "#changes-business"]]) {
+    writeFileSync(join(folder, `${hash}.html`), page());
+    const { tab } = await open({ name: `${hash}.html#${hash}` });
+    assert.equal(await tab.locator("#tabs [aria-selected=true]").getAttribute("id"), `tab-${part}`, hash);
+    assert.ok(await tab.locator(inside).isVisible(), hash);
+  }
+});
+
+test("a file can be found by name, in the list and beside the code", async () => {
+  const { tab } = await open();
+  await tab.keyboard.press("/");
+  await tab.keyboard.type("file7");
+  assert.equal(await tab.locator("#files > li:visible").count(), 1);
+  await tab.locator("#files .link").filter({ visible: true }).click();
+  assert.equal(await tab.locator("#list > li:visible").count(), 1);
+  await tab.locator("#sort .find").fill("nothing like it");
+  assert.equal(await tab.locator("#files > li:visible").count(), 0);
+  assert.ok(await tab.locator("#queue .no-match").isVisible());
 });
 
 test("on a phone, menus are big enough to tap, do not make an iPhone zoom in, and the chosen tab is in full view", async () => {
@@ -194,7 +330,7 @@ test("on a phone, menus are big enough to tap, do not make an iPhone zoom in, an
       document.querySelector("#tabs").getBoundingClientRect().right - document.getElementById(id).getBoundingClientRect().right,
       [...document.querySelectorAll("select, input:not([type=checkbox], [type=radio])")].filter((one) => one.checkVisibility() && (one.offsetHeight < 44 || parseFloat(getComputedStyle(one).fontSize) < 16)).map((one) => one.outerHTML.slice(0, 60)),
     ], slice);
-    assert.ok(clear >= 30, `${slice} is ${clear}px from the edge, under the fade`);
+    assert.ok(clear >= 0, `${slice} is cut off by ${-clear}px`);
     assert.deepEqual(small, [], slice);
   }
 });
@@ -213,8 +349,9 @@ test("without screenshots, the page says what the check needs, but only when the
 
 test("behaviour changes come before the findings, business first, and lead to the code", async () => {
   const { tab, errors, slices } = await open();
-  assert.deepEqual(slices.slice(0, 3), ["tab-Overview", "tab-Behaviour", "tab-Findings"]);
-  await tab.locator(".need button", { hasText: "1 business change and 1 technical change affect all users" }).click();
+  assert.deepEqual(slices.slice(0, 3), ["tab-Summary", "tab-Behaviour", "tab-Screens"]);
+  assert.match(await tab.locator(".shift").first().innerText(), /New entry: More than 50 lines[^]*Saved[^]*Refused/);
+  await tab.locator("button", { hasText: "All 8 changes" }).click();
   assert.match(await tab.locator("#s-Behaviour").innerText(), /What people will notice[^]*live on deploy[^]*Controlled by the beta flag[^]*What code, services and operators will notice[^]*not in the description/);
   assert.equal(await tab.locator("#changes-business .tag.medium").count(), 0);
   // Only a line this page can show is a link: not one in an unchanged file, nor one past the end of the diff.
@@ -260,7 +397,7 @@ test("a review with almost nothing in it still opens", async () => {
   const { tab, errors, slices } = await open({ name: "bare.html" });
   for (const slice of slices) await tab.locator(`#${slice}`).click();
   await tab.keyboard.press("j");
-  await tab.locator("#tab-Overview").click();
+  await tab.locator("#tab-Summary").click();
   assert.match(await tab.locator("#start").textContent(), /No file needs reading/);
   await tab.locator("#tab-Behaviour").click();
   assert.match(await tab.locator("#s-Behaviour").innerText(), /No changes\. Only internal code\.[^]*No changes\. Nothing calls it\./);

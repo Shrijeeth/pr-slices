@@ -64,7 +64,7 @@ You need Docker with Compose for the services. Microservices are tested on every
 
 ## What changes for the people already using it
 
-Code can be correct and tested, and still refuse something that worked yesterday. So every review has a Behaviour slice, before the findings, with a before and after for each change:
+Code can be correct and tested, and still refuse something that worked yesterday. So every review has a Behaviour part, before the findings, with a before and after for each change:
 
 - **In two tables.** One says what people will notice, in words that need no code. The other says what callers, services and operators will notice. Each can be saved as an image to share.
 - **With the facts to decide on.** Each row says who is affected, whether it can be switched off, whether the description mentions it, and the lines of old and new code behind it.
@@ -72,9 +72,9 @@ Code can be correct and tested, and still refuse something that worked yesterday
 
 ## The page is yours to arrange
 
-Everything switches live, and the page remembers it. Your place and your ticks stay put.
+The page follows the order of a review: a **Summary** to decide from, **what changes** (Behaviour and Screens), **is it safe** (Findings and Tests), and **the code** (Files, as a list or a map). How it looks is up to you, under **Display**. It switches live, and the page remembers it. Your place and your ticks stay put.
 
-- **Three layouts.** *Workbench* keeps every file in a sidebar beside the diff. *Guided* leads you through one slice at a time, with nothing locked. *Tabs* is the plainest.
+- **Three layouts.** *Workbench* has the parts in a sidebar, and the files beside the code while you read. *Guided* leads you through one part at a time, with nothing locked. *Tabs* is the plainest.
 - **Nine looks.** *This project* is made for each repository from the brand colour in its own files, at a fixed lightness so it stays readable. The others range from plain monochrome to a Swiss railway station.
 - **Riskiest files first.** Reviewers can miss more in files they reach last: in [one experiment](https://arxiv.org/abs/2208.04259), the odds of spotting one kind of bug were 64% lower. So files with findings, open threads, no tests or large changes come first, and each says why. You can also sort by largest, tests first, part by part or A to Z.
 - **Keys.** `J` and `K` move between files, `X` marks one reviewed and opens the next, and `?` lists the rest.
@@ -83,13 +83,13 @@ Everything switches live, and the page remembers it. Your place and your ticks s
 
 | In the video | Here |
 |---|---|
-| Does it need to be this big? Split or simplify first | The Overview slice: a size triage by area, with lockfiles, generated files and identical copies set aside, then a decision: fits, split (with the proposed PRs, which `split-pr` can make) or simplify |
+| Does it need to be this big? Split or simplify first | The Summary: a size triage by area, with lockfiles, generated files and identical copies set aside, then a decision: fits, split (with the proposed PRs, which `split-pr` can make) or simplify |
 | 1. One-shot AI review comments | Existing review threads and checks are pulled in. The agent runs its own review and opens the code behind each finding |
-| 2. Interactive review: a sentence per file, then questions | The Files slice, then questions in chat, answered with `path:line` |
-| 3. Review the tests, `TESTING.md` | The Tests slice: command, what it proves, what it covers, and the changed files nothing covers |
-| 4. Architecture graph and diff viewer | The Map slice: files in layers, laid out automatically, each opening its diff |
-| 5. Visual QA by critics at several screen sizes | The Screens slice: screenshots and a recording at phone, tablet and desktop size, each inspected by a separate critic, in a subagent where your agent has them |
-| 6. Audio review | The Listen slice, read by your browser's on-device voices at 0.8× to 1.8× |
+| 2. Interactive review: a sentence per file, then questions | The Files list, then questions in chat, answered with `path:line` |
+| 3. Review the tests, `TESTING.md` | The Tests part: command, what it proves, what it covers, and the changed files nothing covers |
+| 4. Architecture graph and diff viewer | The map in Files: layers, laid out automatically, each opening its diff |
+| 5. Visual QA by critics at several screen sizes | The Screens part: before and after at phone, tablet and desktop size, side by side or with a slider, and a recording. Each size is inspected by a separate critic, in a subagent where your agent has them |
+| 6. Audio review | The Listen button in the Summary, read by your browser's on-device voices at 0.8× to 1.8× |
 | Match the testing to the app | [VERIFY.md](skills/review-pr/VERIFY.md): interfaces, command-line tools, data, services, libraries, infrastructure |
 
 One thing in the video is left out: rendering the walkthrough as an MP4. The skill points to video skills for that.
