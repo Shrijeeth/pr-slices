@@ -504,7 +504,7 @@ def check_review(review, facts, out):
         errors.append("`listen` needs at least one paragraph")
     if bool(review.get("screens")) == bool((review.get("no_screens") or "").strip()):
         errors.append("give either `screens`, or `no_screens` with the reason there are none")
-    if review.get("no_before") and all(screen.get("before") for screen in review.get("screens") or []):
+    if (review.get("no_before") or "").strip() and all(screen.get("before") for screen in review.get("screens") or []):
         errors.append("`no_before` is for screens without a `before`, and there are none")
     for n, row in enumerate(review.get("behaviour_changes") or []):
         one_of(row["kind"], KINDS, f"behaviour_changes[{n}]")
@@ -745,7 +745,7 @@ def build(args):
         print("\n".join("  " + path for path in data["visual"]))
         print("ask the user for a local run, or a staging or preview link that runs this commit")
     unpaired = [screen["name"] for screen in review.get("screens") or [] if not screen.get("before")]
-    if unpaired and not review.get("no_before"):
+    if unpaired and not (review.get("no_before") or "").strip():
         print("screens with no picture of the old version (add `before`, or say why in `no_before`):")
         print("\n".join("  " + name for name in unpaired))
     if data["uncovered"]:

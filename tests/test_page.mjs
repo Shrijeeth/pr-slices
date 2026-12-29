@@ -218,9 +218,10 @@ test("a screen is shown before and after, side by side or with a slider", async 
     await tab.locator(".frame").first().evaluate((one) => { one.scrollTop = 120; });
     await tab.waitForTimeout(150);
     assert.deepEqual(await tops(), [120, 120]);
+    assert.deepEqual(await tab.locator("#shot figure").evaluateAll((all) => all.map((one) => [one.querySelector("figcaption").textContent, one.querySelector("img").src])), [["Beforemain", red], ["Afterx", blue]]);
     await mode("Slider");
-    const seen = () => tab.evaluate(() => { const [after, before] = document.querySelectorAll(".swipe img"), edge = document.querySelector(".swipe i").getBoundingClientRect(), box = after.getBoundingClientRect(); return { clip: before.style.clipPath, edge: Math.round(100 * (edge.left + 1 - box.left) / box.width), after: after.src !== before.src }; });
-    assert.deepEqual(await seen(), { clip: "inset(0px 50% 0px 0px)", edge: 50, after: true });
+    const seen = () => tab.evaluate(() => { const [after, before] = document.querySelectorAll(".swipe img"), old = before.closest(".old"), edge = document.querySelector(".swipe i").getBoundingClientRect(), box = after.getBoundingClientRect(); return { clip: old.style.clipPath, edge: Math.round(100 * (edge.left + 1 - box.left) / box.width), pictures: [before.src, after.src] }; });
+    assert.deepEqual(await seen(), { clip: "inset(0px 50% 0px 0px)", edge: 50, pictures: [red, blue] });
     const box = await tab.locator(".swipe").boundingBox();
     await tab.mouse.click(box.x + box.width * 0.25, box.y + 60);
     assert.ok(Math.abs((await seen()).edge - 25) <= 3, JSON.stringify(await seen()));
@@ -265,6 +266,74 @@ test("a wide screenshot can be read at full size, and both versions stay togethe
     assert.equal(await tab.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0);
     assert.deepEqual(errors, []);
   }
+});
+
+test("pictures of different widths are compared at one scale", async () => {
+  const { tab: brush } = await open(), [narrow, wide] = [await paint(brush, "#f00", 1440, 900), await paint(brush, "#00f", 1800, 900)];
+  writeFileSync(join(folder, "scale.html"), page({ review: { ...review, screens: [{ name: "Desktop", image: wide, before: narrow, issues: [] }] } }));
+  const { tab } = await open({ name: "scale.html#screens", keep: { compare: "side" } }), scales = () => tab.locator("#shot img").evaluateAll((all) => all.map((one) => (one.getBoundingClientRect().width / one.naturalWidth).toFixed(3)));
+  for (const way of ["Side by side", "Slider"]) for (const size of ["Fit", "Full size"]) {
+    await tab.locator("#ways label", { hasText: way }).click();
+    await tab.locator("#zoom label", { hasText: size }).click();
+    await tab.waitForFunction(() => [...document.querySelectorAll("#shot img")].every((one) => one.style.width));
+    const [one, two] = await scales();
+    assert.ok(Math.abs(one - two) < 0.002 && (size === "Fit" ? one < 1 : +one === 1), `${way}, ${size}: ${one} and ${two}`);
+  }
+});
+
+test("the link that skips to the review stays on the part, and in the review", async () => {
+  for (const hash of ["", "#findings"]) {
+    const { tab } = await open({ name: "a.html" + hash }), part = () => tab.evaluate(() => document.querySelector("#tabs [aria-selected=true]").id), was = await part();
+    const skip = async () => { await tab.locator("#skip").focus(); await tab.keyboard.press("Enter"); await tab.waitForTimeout(250); return tab.evaluate(() => document.activeElement.id); };
+    assert.equal(await skip(), "main");
+    assert.equal(await part(), was);
+    await tab.keyboard.press("j");
+    assert.equal(await skip(), "peek", "the file covers the part");
+  }
+});
+
+test("Forward goes on past a file that was closed", async () => {
+  const { tab } = await open(), go = async (by) => { await tab.evaluate((by) => history.go(by), by); await tab.waitForTimeout(300); return tab.evaluate(() => document.querySelector("#tabs [aria-selected=true]").id); };
+  await tab.locator("#tab-Findings").click();
+  await tab.locator("#s-Findings .link").first().click();
+  await tab.keyboard.press("Escape");
+  await tab.locator("#tab-Tests").click();
+  assert.deepEqual([await go(-1), await go(-1), await go(1), await go(1), await go(-1)], ["tab-Findings", "tab-Summary", "tab-Findings", "tab-Tests", "tab-Findings"]);
+  await tab.locator("#tab-Files").click();
+  await tab.evaluate(() => scrollTo(0, 300));
+  await tab.locator("#tab-Tests").click();
+  assert.deepEqual([await go(-1), await tab.evaluate(() => scrollY)], ["tab-Files", 300], "in the same place");
+  assert.equal(await go(-1), "tab-Findings");
+  await tab.evaluate(() => { location.hash = "#files"; });
+  await tab.waitForTimeout(300);
+  assert.deepEqual([await go(-1), await go(1)], ["tab-Findings", "tab-Files"], "a typed address is a step too");
+});
+
+test("closing a file leads back to the same place in the list", async () => {
+  for (const [width, view] of [[1440, "workbench"], [1440, "tabs"], [390, "workbench"]]) {
+    const { tab } = await open({ width, name: "a.html#files", keep: { view } }), y = () => tab.evaluate(() => Math.round(scrollY));
+    for (const close of ["Escape", "Back"]) {
+      await tab.evaluate(() => scrollTo(0, 400));
+      const was = await y();
+      assert.ok(was > 200, `${width}: ${was}`);
+      await tab.evaluate(() => [...document.querySelectorAll("#files .link")].find((one) => one.getBoundingClientRect().top > 200).click());
+      await (close === "Back" ? tab.evaluate(() => history.back()) : tab.keyboard.press("Escape"));
+      await tab.waitForTimeout(300);
+      assert.ok(await tab.locator("#peek").isHidden());
+      // In Tabs the list stays beside the file and gets narrower, and Safari does not keep the same line in place then.
+      const off = Math.abs(await y() - was);
+      assert.ok(off <= (view === "tabs" ? 60 : 1), `${width} ${view} ${close}: ${off} px off`);
+    }
+  }
+});
+
+test("the file to start with follows the order that was chosen", async () => {
+  const { tab } = await open({ name: "a.html#files" });
+  await tab.locator("#s-Files .order").selectOption({ label: "A to Z" });
+  const first = await tab.locator("#files .link").first().innerText();
+  await tab.locator("#tab-Summary").click();
+  await tab.locator("#start .main").click();
+  assert.ok((await tab.locator("#peek h2").innerText()).endsWith(first.split("/").pop()), first);
 });
 
 test("the browser's Back closes the diff, then returns to the part before", async () => {
@@ -320,6 +389,12 @@ test("a file can be found by name, in the list and beside the code", async () =>
   await tab.locator("#sort .find").fill("nothing like it");
   assert.equal(await tab.locator("#files > li:visible").count(), 0);
   assert.ok(await tab.locator("#queue .no-match").isVisible());
+});
+
+test("the size of the change is in the summary on a phone too", async () => {
+  const { tab } = await open({ width: 390 });
+  assert.match(await tab.locator("#s-Summary").innerText(), /14 files, \+\d[\d.,]* −0/);
+  assert.ok(await tab.locator(".checks button").evaluateAll((all) => all.length > 0 && all.every((one) => one.getBoundingClientRect().height >= 44)));
 });
 
 test("on a phone, menus are big enough to tap, do not make an iPhone zoom in, and the chosen tab is in full view", async () => {

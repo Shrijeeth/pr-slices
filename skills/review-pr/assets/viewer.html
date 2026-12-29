@@ -125,9 +125,9 @@ body:not([data-view=workbench]) #tabs{grid-column:1/-1;flex-direction:row;overfl
 .bars{display:grid;grid-template-columns:minmax(0,max-content) minmax(40%,1fr) auto;gap:8px 14px;align-items:center;max-width:760px} .bars code{overflow-wrap:anywhere} .bars i{display:block;height:9px;border-radius:min(var(--round),2px);background:var(--accent);min-width:2px}
 
 /* ---------- summary ---------- */
-.two{display:grid;gap:40px} .two>div>*+*{margin-top:36px} .all{margin-top:14px} #start+.btn{margin:0} .act{margin-top:22px}
+.two{display:grid;gap:40px} .two>div>*+*{margin-top:36px} .all{margin-top:14px} #start+.btn{margin:0} .act{margin-top:22px} .act,.act .row{gap:10px}
 @container (min-width:820px){.two{grid-template-columns:minmax(0,1fr) 300px;gap:56px}}
-.shift{display:grid;gap:2px} .shift p{color:var(--soft)} .shift b{font-weight:600;color:var(--ink)} .shift .icon{width:13px;height:13px;margin:0 6px;vertical-align:-1px}
+.shift{display:grid;gap:2px} .shift p{display:flex;align-items:baseline;color:var(--soft)} .shift p>span:first-child{max-width:45%} .shift b{flex:1;font-weight:600;color:var(--ink)} .shift .icon{flex:none;width:13px;height:13px;margin:0 6px;position:relative;top:1px}
 .checks .rows{border:0} .checks .rows>li{border:0} .checks .need :is(button,li>div){padding:7px 0;gap:10px;align-items:start} .checks .need svg{margin-top:1px} .checks .ok svg{color:var(--good)} .checks .need .go{color:var(--soft);margin-top:4px} .checks .dots{font-size:14.5px}
 #listen{padding:18px;border:1px solid var(--line);border-radius:var(--round);background:var(--panel)}
 .bar{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;justify-content:space-between;margin-bottom:14px} .bar h2{margin:0} .find{min-height:36px;min-width:0;padding:6px 12px;border:1px solid var(--line);border-radius:var(--round);background:var(--panel)} .bar .find{width:180px}
@@ -179,11 +179,11 @@ body:not([data-view=workbench]) #peek{top:var(--bar,0px);height:calc(100dvh - va
 }
 
 /* ---------- screens, listen, looks ---------- */
-/* Before and after share one scale and scroll together. In the slider they lie on top of each other, and the old one is clipped.
+/* Before and after share one scale and scroll together: a sheet is as wide as the wider picture. In the slider they lie on top of each other, and the old one is clipped.
    The range is wider than the picture by one handle, so the handle's middle is exactly on the edge. A finger moves only the handle, and scrolls everywhere else. */
-.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px} figure{margin:0;min-width:0} figcaption{display:flex;justify-content:space-between;gap:12px;margin-bottom:8px;font-weight:600} figcaption .soft{font-weight:400;overflow-wrap:anywhere}
-.frame{overflow:auto;max-height:min(74dvh,820px);border:1px solid var(--line);border-radius:min(var(--round),6px);background:var(--wash);scrollbar-width:thin;overscroll-behavior:contain} .frame img{display:block;max-width:100%;margin:0 auto} .frame.full :is(img,.swipe){max-width:none} .frame.full .swipe{width:max-content}
-.swipe{position:relative;overflow:clip;display:grid;width:fit-content;max-width:100%;margin:0 auto} .swipe img{grid-area:1/1;width:100%;align-self:start}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px} .pair figcaption{justify-content:flex-start;gap:8px} figure{margin:0;min-width:0} figcaption{display:flex;justify-content:space-between;gap:12px;margin-bottom:8px;font-weight:600} figcaption .soft{font-weight:400;overflow-wrap:anywhere}
+.frame{overflow:auto;max-height:min(74dvh,820px);border:1px solid var(--line);border-radius:min(var(--round),6px);background:var(--wash);scrollbar-width:thin;overscroll-behavior:contain} .sheet{width:fit-content;max-width:100%;margin:0 auto} .sheet img{display:block;max-width:100%} .full :is(.sheet,.sheet img){max-width:none} .full .sheet{width:max-content}
+.swipe{position:relative;overflow:clip;display:grid} .swipe>:is(img,.old){grid-area:1/1;align-self:start}
 .swipe input{appearance:none;position:absolute;inset:0 auto 0 -24px;width:calc(100% + 48px);height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y} .swipe input::-webkit-slider-runnable-track{height:100%} .swipe input::-webkit-slider-thumb{appearance:none;width:48px;height:100%;pointer-events:auto} .swipe input::-moz-range-thumb{width:48px;height:100%;border:0;pointer-events:auto} @media (pointer:coarse){.swipe input{pointer-events:none}} .swipe i{position:absolute;inset:0 auto 0 50%;width:2px;margin-left:-1px;background:var(--accent);pointer-events:none}
 .swipe i::after{content:"";position:sticky;display:block;top:calc(min(74dvh,820px)/2 - 19px);width:38px;height:38px;margin-left:-18px;border-radius:50%;border:2px solid var(--accent-ink);background:var(--accent) linear-gradient(90deg,var(--accent-ink) 2px,transparent 2px 6px,var(--accent-ink) 6px) center/8px 12px no-repeat;box-shadow:0 2px 8px rgb(0 0 0/.3)}
 .swipe:has(:focus-visible) i{outline:3px solid var(--accent);outline-offset:2px} #shot>*+*{margin-top:22px} #shot h3+*{margin-top:6px} summary{cursor:pointer;width:fit-content} video{display:block;max-width:100%;max-height:560px;margin-top:12px;border:1px solid var(--line);border-radius:min(var(--round),6px)}
@@ -201,7 +201,7 @@ body:not([data-view=workbench]) #peek{top:var(--bar,0px);height:calc(100dvh - va
   .need button:hover,.para:hover,.close:hover{background:var(--wash)} .need button:hover .go{transform:translateX(3px)} .need .go{transition:transform .16s var(--out)} .link:hover{text-decoration-color:currentColor} .btn:hover:not(:disabled){border-color:var(--accent)} .btn.main:hover:not(:disabled){background:color-mix(in srgb,var(--accent) 88%,var(--bg))} .node:hover{border-color:var(--accent)}
 }
 .return{display:none!important}
-@media (max-width:1599px){body[data-view=workbench] #app.open{grid-template-columns:270px minmax(0,1fr)} body[data-view=workbench] #app.open main{display:none} body[data-view=workbench] .return{display:inline-flex!important}}
+@media (max-width:1599px){body[data-view=workbench] #app.open{grid-template-columns:280px minmax(0,1fr)} body[data-view=workbench] #app.open main{display:none} body[data-view=workbench] .return{display:inline-flex!important}}
 /* Safari keeps its own small menu unless told otherwise, and an iPhone zooms in on any field with smaller text. */
 select.btn{appearance:none;padding-right:30px;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(-45deg,transparent 50%,currentColor 50%)!important;background-size:5px 5px!important;background-position:right 16px center,right 11px center!important;background-repeat:no-repeat!important}
 @media (max-width:900px),(pointer:coarse){select,.sort select,.sort input,select.btn,.find{font-size:16px}}
@@ -211,7 +211,7 @@ select.btn{appearance:none;padding-right:30px;background-image:linear-gradient(4
   body[data-view] #head{padding:14px 0 0 16px} #head h1{font-size:16px} #head h1 a,#head h1{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden} body[data-view][data-look=swiss] #head{padding-right:80px} body[data-view] .clock{right:4px;top:12px;width:60px;height:60px}
   body[data-view] #tools{grid-area:1/2;padding:14px 16px 0 14px;margin:0} body[data-view] .meter{max-width:none;margin-top:8px} .seg label,.tool,.btn,.find,#tabs button,.choices label,.close,summary{min-height:44px} summary{display:list-item;padding:10px 0} .layouts label:has([value=tabs]:not(:checked)),.layouts:has([value=tabs]:checked) label:has([value=workbench]){display:none!important}
   body[data-view] #tabs{grid-column:1/-1;flex-direction:row;overflow-x:auto;padding:8px 8px;scrollbar-width:none;gap:0;justify-content:space-between} #tabs .state{display:none} #tabs button{padding:6px;font-size:13.5px} [data-view=guided] #tabs .step{display:none!important}
-  .pair{gap:10px} .bar .find{flex:1 1 130px;width:auto} .px,.layouts small,body[data-view] .return{display:none!important}
+  .checks .need button{min-height:44px;align-content:center} .pair{gap:10px} .bar .find{flex:1 1 130px;width:auto} .px,.layouts small,body[data-view] .return{display:none!important}
   main,body[data-view] main{padding:24px 16px 80px} [data-view=guided] main{padding-bottom:130px} .verdict{font-size:32px} .file{grid-template-columns:30px auto minmax(0,1fr);gap:6px 10px} .file .num{grid-column:3;order:3} .file input{width:28px;height:28px} .link{padding:4px 0}
   body[data-view] #peek{position:fixed;inset:auto 0 0 0;top:auto;height:82dvh;border:0;z-index:8;padding-bottom:0;border-radius:14px 14px 0 0;box-shadow:0 0 0 100vmax rgb(0 0 0/.4)} @starting-style{body[data-view] #peek:not(.quick){transform:translateY(40px);opacity:0}} #peek .close{width:44px;height:44px;top:4px;right:4px}
   [data-view=guided] #next{padding:10px 16px} #tabs{scroll-padding-inline:24px} #looks{inset:auto 12px 12px!important;width:auto;padding:14px} #looks .swatch{height:30px} #looks .swatch i:last-child{margin:5px} #looks p{display:none} #looks{max-height:86dvh} #looks .choices:not(.layouts) label{padding:6px;font-size:12.5px}
@@ -220,7 +220,7 @@ select.btn{appearance:none;padding-right:30px;background-image:linear-gradient(4
 </style>
 </head>
 <body data-view="workbench" data-look="project">
-<a class="skip" href="#main">Skip to the review</a>
+<a class="skip" id="skip" href="#main">Skip to the review</a>
 <svg width="0" height="0" aria-hidden="true" style="position:absolute">
   <symbol id="i-check" viewBox="0 0 20 20"><path d="M4.500 10.500l3.800 3.800 7.200-8.300"/></symbol>
   <symbol id="i-problem" viewBox="0 0 20 20"><path d="M10 3L2.500 16.500h15zM10 8.300v3.400M10 14.200v.1"/></symbol>
@@ -341,7 +341,7 @@ function filterQueue() {
 let wanted = "";
 // The list of files is in Files, and beside the code while one is open. Both say the same.
 const findBox = () => el("input.find", {type: "search", placeholder: "Find a file", "aria-label": "Find a file", oninput: e => { wanted = e.target.value; document.querySelectorAll(".find").forEach(n => { n.value = wanted; }); filterQueue(); }});
-const orderMenu = () => el("select.order", {"aria-label": "Order of files", onchange: e => { order = e.target.value; keep.set("order", order); drawQueue(); say("Files: " + ORDERS[order][0]); }},
+const orderMenu = () => el("select.order", {"aria-label": "Order of files", onchange: e => { order = e.target.value; keep.set("order", order); drawQueue(); drawProgress(); say("Files: " + ORDERS[order][0]); }},
   Object.entries(ORDERS).map(([key, [name]]) => el("option", {value: key}, name)));
 const seenBox = path => el("input", {type: "checkbox", checked: seen.has(path), "data-seen": path,
   "aria-label": "Reviewed " + path, onchange: e => setSeen(path, e.target.checked)});
@@ -356,14 +356,14 @@ function setSeen(path, on) {
 const left = () => queue.filter(f => !seen.has(f.path));
 
 // ---------- header ----------
+const sum = what => files.reduce((t, f) => t + f[what], 0).toLocaleString(), extent = `${plural(files.length, "file")}, +${sum("added")} −${sum("deleted")}`;
 function drawHead() {
-  const total = files.reduce((t, f) => ({added: t.added + f.added, deleted: t.deleted + f.deleted}), {added: 0, deleted: 0});
   const ticks = Array.from({length: 12}, (_, i) => svg("rect", {x: 48, y: 5, width: 4, height: i % 3 ? 9 : 14, transform: `rotate(${i * 30} 50 50)`, fill: "#111"}));
   $("head").replaceChildren(
     svg("svg", {class: "clock", viewBox: "0 0 100 100", "aria-hidden": "true"}, svg("circle", {cx: 50, cy: 50, r: 49, fill: "#fff"}), ...ticks,
       svg("g", {id: "hand", fill: "#d9000d"}, svg("path", {d: "M48.200 62h3.600V24h-3.600z"}), svg("circle", {cx: 50, cy: 22, r: 6.5}), svg("circle", {cx: 50, cy: 50, r: 3.5}))),
     el("h1", {}, pr.url ? el("a", {href: pr.url, rel: "noreferrer", target: "_blank"}, pr.title) : pr.title),
-    el("p.from", {}, `${pr.repo}, by ${pr.author}. ${plural(files.length, "file")}, +${total.added.toLocaleString()} −${total.deleted.toLocaleString()}`),
+    el("p.from", {}, `${pr.repo}, by ${pr.author}. ${extent}`),
     el("p", {}, el("span", {id: "count"}), files.length > toRead.length && [", ", el("button", {style: "text-decoration:underline;text-underline-offset:3px", onclick: () => { show("Summary"); $("aside").scrollIntoView({block: "center"}); }}, plural(files.length - toRead.length, "file") + " set aside")]), el("div.meter", {"aria-hidden": "true"}, el("i", {id: "fill"})));
 }
 function drawProgress() {
@@ -394,7 +394,7 @@ function shifts() {
   const seenBy = review.behaviour_changes.filter(everyone).sort((a, b) => (a.kind === "technical") - (b.kind === "technical") || a.stated - b.stated);
   if (!seenBy.length) return el("div", {}, el("h2", {}, "Nothing changes for existing users"), review.behaviour_changes.length ? all("What changes for the new feature", "Behaviour") : el("p.soft", {}, rich(review.no_behaviour_changes.business)));
   return el("div", {}, el("h2", {}, "What changes for existing users"), el("ul.rows", {}, seenBy.slice(0, 3).map(c => el("li.shift", {}, el("div.row", {}, el("h3", {}, rich(c.where), ": ", rich(c.case)), !c.stated && tag("not in the description", "medium")),
-    el("p", {}, rich(c.before), icon("go"), el("span.hide", {}, " becomes "), el("b", {}, rich(c.after)))))), all(review.behaviour_changes.length > 1 ? `All ${review.behaviour_changes.length} changes` : "See the change", "Behaviour"));
+    el("p", {}, el("span", {}, rich(c.before)), icon("go"), el("span.hide", {}, " becomes "), el("b", {}, rich(c.after)))))), all(review.behaviour_changes.length > 1 ? `All ${review.behaviour_changes.length} changes` : "See the change", "Behaviour"));
 }
 function checked() {
   const out = [], add = (...row) => out.push(line(...row)), bad = review.tests.filter(t => t.result === "failed"), idle = review.tests.filter(t => t.result === "not run"), good = review.tests.length - bad.length - idle.length;
@@ -428,7 +428,7 @@ function summary() {
     el("div.two", {}, el("div", {}, problems(), shifts()),
       el("div.checks", {}, el("div", {}, el("h2", {}, "What was checked"), el("ul.rows.need", {}, checked())),
         el("div", {}, el("h2", {}, "Not checked"), review.not_checked.length ? el("ul.dots", {}, review.not_checked.map(t => el("li", {}, rich(t)))) : none("Nothing was left out.")))),
-    el("div.prose", {}, el("h2", {}, verdict[review.scope.decision]), el("p", {}, rich(review.scope.reason))),
+    el("div.prose", {}, el("h2", {}, verdict[review.scope.decision]), el("p", {}, rich(review.scope.reason)), el("p.soft", {}, extent + ".")),
     review.scope.split?.length && el("ol.rows", {}, review.scope.split.map(s =>
       el("li", {}, el("h3", {}, s.title), el("div.row", {}, s.files.map(p => fileLink(p)))))),
     el("div", {}, el("h2", {}, "Where the changed lines are"), el("div.bars", {}, rows.flatMap(([k, n]) => [
@@ -574,20 +574,25 @@ let shotAt = 0, way = keep.get("compare") || (innerWidth <= 700 ? "slider" : "si
 const frame = (props, ...kids) => el("div.frame" + (full ? ".full" : ""), props, ...kids);
 const picture = (src, alt) => el("img", {src, alt, draggable: false});
 function sideBySide(s, old) {
-  const one = (src, name, from) => el("figure", {}, el("figcaption", {}, name, el("span.soft", {}, from)), frame({tabIndex: 0, role: "group", "aria-label": `${name}, ${s.name}. Scrolls with the other picture`}, picture(src, `${s.name}, ${name.toLowerCase()} the change`)));
+  const one = (src, name, from) => el("figure", {}, el("figcaption", {}, name, el("span.soft", {}, from)), frame({tabIndex: 0, role: "group", "aria-label": `${name}, ${s.name}. Scrolls with the other picture`}, el("div.sheet", {}, picture(src, `${s.name}, ${name.toLowerCase()} the change`))));
   const pair = el("div.pair", {}, one(old, "Before", pr.base_name), one(s.image, "After", pr.head_name)), [a, b] = pair.querySelectorAll(".frame");
   for (const [from, to] of [[a, b], [b, a]]) from.addEventListener("scroll", () => { for (const side of ["scrollTop", "scrollLeft"]) if (Math.abs(to[side] - from[side]) > 1) to[side] = from[side]; }, {passive: true});
   return pair;
 }
 function slider(s, old) {
-  const before = picture(old, `${s.name}, before the change`), edge = el("i"), move = at => { before.style.clipPath = `inset(0 ${100 - at}% 0 0)`; edge.style.left = at + "%"; };
+  const before = el("div.old", {}, picture(old, `${s.name}, before the change`)), edge = el("i"), move = at => { before.style.clipPath = `inset(0 ${100 - at}% 0 0)`; edge.style.left = at + "%"; };
   move(50);
   return el("figure", {}, el("figcaption", {}, el("span", {}, "Before ", el("span.soft", {}, pr.base_name)), el("span", {}, el("span.soft", {}, pr.head_name), " After")),
-    frame({}, el("div.swipe", {}, picture(s.image, `${s.name}, after the change`), before, edge, el("input", {type: "range", min: 0, max: 100, step: "any", value: 50, "aria-label": "How much of the old version to show", oninput: e => move(+e.target.value), onkeydown: () => requestAnimationFrame(() => follow(edge))}))));
+    frame({}, el("div.sheet.swipe", {}, picture(s.image, `${s.name}, after the change`), before, edge, el("input", {type: "range", min: 0, max: 100, step: "any", value: 50, "aria-label": "How much of the old version to show", oninput: e => move(+e.target.value), onkeydown: () => requestAnimationFrame(() => follow(edge))}))));
 }
 // At full size the edge can be outside the frame, so bring it back.
 const follow = edge => { const box = edge.closest(".frame"); box.scrollLeft = edge.offsetLeft - box.clientWidth / 2; };
 // Choosing a size only helps when a picture is wider than the room it has.
+function oneScale() {
+  const all = [...document.querySelectorAll("#shot img")], widest = Math.max(...all.map(n => n.naturalWidth));
+  if (!widest) return;
+  for (const n of all) if (n.naturalWidth) { n.closest(".sheet").style.width = widest + "px"; n.style.width = 100 * n.naturalWidth / widest + "%"; }
+}
 function offerFull() {
   const all = [...document.querySelectorAll("#shot .frame")];
   if (all[0]?.offsetParent) $("zoom").hidden = !all.some(box => [...box.querySelectorAll("img")].some(n => n.naturalWidth > box.clientWidth));
@@ -597,10 +602,10 @@ function drawShot() {
   $("ways").hidden = !old;
   $("shot").replaceChildren(
     el("div", {}, el("h3", {}, s.issues.length ? plural(s.issues.length, "problem") + " seen at this size" : "No problems seen at this size"), s.issues.length > 0 && el("ul.dots", {}, s.issues.map(i => el("li", {}, rich(i))))),
-    old ? (way === "side" ? sideBySide : slider)(s, old) : el("figure", {}, el("figcaption", {}, "After", el("span.soft", {}, pr.head_name)), frame({tabIndex: 0, role: "group", "aria-label": s.name}, picture(s.image, s.name + " screenshot"))),
-    old ? "" : el("p.soft.prose", {}, "No picture of the old version. ", rich(review.no_before || "To compare, ask your agent to run the base branch and take the same pictures.")),
+    old ? (way === "side" ? sideBySide : slider)(s, old) : el("figure", {}, el("figcaption", {}, "After", el("span.soft", {}, pr.head_name)), frame({tabIndex: 0, role: "group", "aria-label": s.name}, el("div.sheet", {}, picture(s.image, s.name + " screenshot")))),
+    old ? "" : el("p.soft.prose", {}, "No picture of the old version. ", rich(review.no_before?.trim() || "To compare, ask your agent to run the base branch and take the same pictures.")),
     s.video ? el("details", {}, el("summary", {}, "Watch the recording"), el("video", {src: s.video, controls: true, muted: true, playsInline: true, preload: "none", "aria-label": s.name + " recording"})) : "");
-  Promise.allSettled([...$("shot").querySelectorAll("img")].map(n => n.decode())).then(() => { offerFull(); const edge = document.querySelector(".full .swipe i"); if (edge) follow(edge); });
+  Promise.allSettled([...$("shot").querySelectorAll("img")].map(n => n.decode())).then(() => { oneScale(); offerFull(); const edge = document.querySelector(".full .swipe i"); if (edge) follow(edge); });
 }
 const screens = () => review.screens.length ? [
     el("div.prose", {}, el("h2", {}, review.screens.some(s => s.before) ? "Before and after, at each size" : "How it looks at each size"), none("Pictures catch layout problems, not everything. Click through the change yourself before you approve.")),
@@ -665,23 +670,34 @@ addEventListener("pagehide", () => window.speechSynthesis?.cancel());
 
 // ---------- diff panel ----------
 // Back closes the diff, or returns to the part before, instead of leaving the review. A new place adds an entry; the next file only updates it.
-let opener = null, quick = false, arriving = false;
-function place(add) {
+// Each step has a number, so it is known whether the reader goes back or forward.
+let opener = null, quick = false, arriving = false, count = history.state?.count || 0, readAt = 0;
+function place(add, y = scrollY) {
   if (arriving) return;
-  try { history[add ? "pushState" : "replaceState"]({diff: current}, "", "#" + slice.toLowerCase()); } catch {}   // Safari refuses after 100 quick changes
+  const next = count + (add ? 1 : 0);
+  try {
+    // The browser would put back an older position, so the step that is left keeps its own.
+    if (add) { history.scrollRestoration = "manual"; history.replaceState({...history.state, y}, ""); }
+    history[add ? "pushState" : "replaceState"]({diff: current, count: next}, "", "#" + slice.toLowerCase()); count = next;
+    if (add) history.scrollRestoration = "auto";
+  } catch {}   // Safari refuses after 100 quick changes
 }
 addEventListener("popstate", e => {
-  const diff = e.state?.diff || null, name = partOf(location.hash);
-  if (name === slice && diff === current) return history.back();   // where a closed diff was opened from: nothing to see twice
+  const diff = e.state?.diff || null, name = partOf(location.hash), typed = !e.state, by = !typed && e.state.count < count ? -1 : 1;
+  count = typed ? count + 1 : e.state.count;
+  if (!typed && name === slice && diff === current) return history.go(by);   // where a closed diff was opened from: nothing to see twice
   arriving = true;
-  if (name !== slice) show(name);
+  if (name !== slice) { show(name); scrollTo(0, e.state?.y || 0); }
   if (diff) peek(diff); else if (current) closePeek();
   arriving = false;
+  if (typed) place(false);
 });
+// A normal jump to #main would count as a place of its own. While a diff covers the part, the diff is what there is to read.
+$("skip").onclick = e => { e.preventDefault(); const to = $("main").offsetParent ? $("main") : $("peek"); to.focus(); };
 function peek(path, line) {
   const f = byPath.get(path), out = el("div.diff" + (f.deleted || f.patch.some(t => t[0] === " ") ? "" : ".new")), box = $("peek"), found = findingsOn.get(path) || [];
   const fresh = box.hidden;
-  if (fresh) opener = document.activeElement;
+  if (fresh) { opener = document.activeElement; readAt = scrollY; }
   current = path; place(fresh);
   const notes = new Map(); for (const x of found) if (x.line) notes.set(x.line, [...(notes.get(x.line) || []), x]);
   const placed = new Set();
@@ -732,9 +748,11 @@ function aim(box, row, tries = 8) {
   if (tries && row.isConnected) requestAnimationFrame(() => aim(box, row, Math.abs(off) > 2 ? tries - 1 : Math.min(tries - 1, 1)));
 }
 function closePeek({focus = true} = {}) {
+  const covered = !$("main").offsetParent;
   current = null; $("peek").hidden = true; $("app").classList.remove("open"); drawEdges();
   document.querySelectorAll("#list button").forEach(n => n.setAttribute("aria-current", "false"));
   if (!focus) return;
+  if (covered) scrollTo(0, readAt);   // the part was gone meanwhile, and the page with it
   place(false);
   if (opener?.isConnected && opener.offsetParent) opener.focus({preventScroll: true}); else $("main").focus({preventScroll: true});
 }
@@ -853,7 +871,7 @@ function drawNext() {
     unread ? el("button.btn.main", {onclick: () => peek(unread.path)}, "Read next file") : after ? el("button.btn.main", {onclick: () => go(i + 1)}, "Next: " + after[0]) : el("button.btn.main", {onclick: () => go(0)}, "Decide")));
 }
 function show(name, add = name !== slice) {
-  const covered = history.state?.diff;
+  const covered = history.state?.diff, y = scrollY;
   slice = name;
   // Where the diff covers the slice, choosing a slice puts the diff away.
   if (!$("peek").hidden && innerWidth <= (document.body.dataset.view === "workbench" ? 1599 : 900)) closePeek({focus: false});
@@ -862,7 +880,7 @@ function show(name, add = name !== slice) {
     tab.setAttribute("aria-selected", String(on)); tab.tabIndex = on ? 0 : -1; $("s-" + n).hidden = !on;
     if (on) { if (n !== "Files") tab.classList.add("been"); tab.scrollIntoView({block: "nearest", inline: "nearest"}); }
   });
-  place(add && !(covered && !current));   // choosing a part over a diff takes the diff's entry
+  place(add && !(covered && !current), y);   // choosing a part over a diff takes the diff's entry
   drawNext();
   scrollTo(0, 0); drawEdges();
 }

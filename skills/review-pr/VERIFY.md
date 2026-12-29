@@ -49,14 +49,18 @@ tmux kill-session -t review
 
    `phone.png` then shows the whole page where the steps ended. If the app scrolls a panel instead of the window, that picture shows only the top of the panel: end with `await scroll();`, the third argument, which goes through the panel and takes moments.
 3. Take the same pictures of the old version, so the reader can compare. Skip this only if the page is new or the old version cannot run, and say which in `no_before`.
-   - **Local:** put the base commit beside the checkout, and start it the same way, on another port. `<base>` is in `pr.json`.
+   - **Local:** put the base commit beside the checkout. `<base>` is in `pr.json`. The first two lines clear away the copy from an earlier review, which can be out of date.
 
      ```bash
-     git -C "<output folder>/checkout" worktree add ../before <base>
+     git -C "<output folder>/checkout" worktree remove --force ../before 2>/dev/null
+     git -C "<output folder>/checkout" worktree prune
+     git -C "<output folder>/checkout" worktree add --detach ../before <base>
      ```
+
+     Start it the same way, on another port. It has only what is in git, so install its dependencies and copy the local settings it needs, such as `.env`. If the new version changes the database, give the old one its own. Stop it after the recording.
    - **Staging or preview link for the new version:** use staging or production for the old one, if it still runs the base branch. The rules above apply there too.
 
-   Use the same account, data and `--steps` file, and write to `"<output folder>/screens/before"`. If a step needs something that only the new version has, stop that recording just before it. Add each picture as `before` to the screen of the same size.
+   Use the same account, data and steps, and write to `"<output folder>/screens/before"`. If a step needs something that only the new version has, write a second steps file that ends just before it: a step that fails ends the recording at every size. Add each picture as `before` to the screen of the same size.
 4. Give each size to its own critic: a subagent told to follow [CRITIC.md](CRITIC.md), with the image paths, the moments in order, the screen size and what each screen is for. Give it read-only tools if you can choose. Do not tell it what you expect to be wrong. If there is an old picture, give it too, and say which is which. Without subagents, follow CRITIC.md yourself, one size at a time.
 5. Check each reported issue in the image yourself, then put it in `screens`. If it traces to a changed line, add a finding too.
 6. Fix issues only on the user's own branch and when asked. Take the same screenshot again to show the fix.

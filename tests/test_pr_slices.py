@@ -1,5 +1,6 @@
 """Tests for skills/review-pr/scripts/pr_slices.py. Run: python3 -m unittest discover -s tests"""
 
+import base64
 import contextlib
 import copy
 import importlib.util
@@ -393,14 +394,15 @@ class BuildTest(Repo):
         both = {"name": "Phone", "image": "screens/phone.png", "before": "screens/before/phone.png", "issues": []}
         new = {"name": "Tablet", "image": "screens/phone.png", "issues": []}
         said = "screens with no picture of the old version (add `before`, or say why in `no_before`):\n  Tablet"
-        for screens, reason, expected in (([both], None, False), ([both, new], None, True), ([both, new], "New page.", False)):
+        for screens, reason, expected in (([both], None, False), ([both, new], None, True), ([both, new], "New page.", False), ([both, new], " ", True)):
             with self.subTest(reason=reason, screens=len(screens)):
                 code, stdout, stderr = self.build(self.review(no_screens=None, screens=screens, no_before=reason))
                 self.assertEqual(code, 0, stderr)
                 self.assertEqual(said in stdout, expected, stdout)
         with open(os.path.join(self.out, "index.html"), encoding="utf-8") as handle:
             shown = json.loads(handle.read().split('id="data">')[1].split("</script>")[0])["review"]["screens"]
-        self.assertTrue(shown[0]["before"].startswith("data:image/png;base64,") and shown[0]["before"] != shown[0]["image"])
+        for field, content in (("image", PNG), ("before", PNG + b"old")):
+            self.assertEqual(shown[0][field], "data:image/png;base64," + base64.b64encode(content).decode())
         self.assertIsNone(shown[1]["before"])
         self.assertIn("`no_before` is for", self.errors(no_screens=None, screens=[both], no_before="New page."))
 
