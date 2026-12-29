@@ -19,7 +19,11 @@ const review = {
   edges: [{ from: paths[0], to: paths[1], label: "calls" }],
   findings: [{ severity: "high", confidence: "confirmed", path: paths[5], line: 260, title: HOSTILE, detail: LONG, in_diff: true }],
   tests: [{ suite: "t.py", command: "run", result: "not run", verifies: [HOSTILE], covers: [paths[0]] }],
-  screens: [], no_screens: "No screen here.", listen: ["One."], not_checked: [HOSTILE],
+  behaviour_changes: ["business", "technical"].flatMap((kind) => [
+    { kind, where: "New entry", case: `More than 50 lines \u0007 ${HOSTILE}`, before: "Saved", after: "Refused", affects: "all users", switch: "none", stated: kind === "business", before_at: "old/gone.py:3", after_at: `${paths[4]}:20` },
+    { kind, where: LONG, case: LONG, before: LONG, after: LONG, affects: "new feature only", switch: "the `beta` flag", stated: true, before_at: `${LONG}:1`, after_at: null },
+    ...["LICENSE:3", `${paths[4]}:301`].map((after_at) => ({ kind, where: "Caller", case: "Refused", before: "Saved", after: "Lost", affects: "new feature only", switch: "none", stated: true, before_at: null, after_at }))]),
+  no_behaviour_changes: {}, screens: [], no_screens: "No screen here.", listen: ["One."], not_checked: [HOSTILE],
 };
 const pr = { repo: "a/b", url: "https://example.invalid/1", title: HOSTILE, author: "me", state: "OPEN", base_name: "main", head_name: "x", head: "abc1234",
   threads: [], checks: [{ name: "ci", result: "success" }, { name: "slow", result: "" }] };
@@ -207,13 +211,58 @@ test("without screenshots, the page says what the check needs, but only when the
   assert.deepEqual([...ui.errors, ...none.errors], []);
 });
 
+test("behaviour changes come before the findings, business first, and lead to the code", async () => {
+  const { tab, errors, slices } = await open();
+  assert.deepEqual(slices.slice(0, 3), ["tab-Overview", "tab-Behaviour", "tab-Findings"]);
+  await tab.locator(".need button", { hasText: "1 business change and 1 technical change affect all users" }).click();
+  assert.match(await tab.locator("#s-Behaviour").innerText(), /What people will notice[^]*live on deploy[^]*Controlled by the beta flag[^]*What code, services and operators will notice[^]*not in the description/);
+  assert.equal(await tab.locator("#changes-business .tag.medium").count(), 0);
+  // Only a line this page can show is a link: not one in an unchanged file, nor one past the end of the diff.
+  assert.equal(await tab.locator("#changes-business .link").count(), 1);
+  assert.match(await tab.locator("#changes-business").innerText(), /LICENSE:3, not in the diff on this page[^]*file4\.py:301, not in the diff on this page/);
+  assert.deepEqual(await tab.locator("#changes-business .more").first().locator("code, .link").evaluateAll((all) => [...new Set(all.map((one) => getComputedStyle(one).fontSize))]), ["13px"]);
+  await tab.locator("#changes-business .link").click();
+  assert.match(await tab.locator(".diff .hit").textContent(), /line 20/);
+  assert.deepEqual(errors, []);
+});
+
+test("each table can be saved as an image, without file names, whatever look is chosen", async () => {
+  const { tab, errors } = await open({ keep: { look: "gate" }, scheme: "dark" });
+  await tab.locator("#tab-Behaviour").click();
+  // What goes into the picture, read back from the address it is drawn from.
+  await tab.evaluate(() => { const { set } = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src"); Object.defineProperty(HTMLImageElement.prototype, "src", { set(value) { window.drawn = decodeURIComponent(value); set.call(this, value); } }); });
+  for (const kind of ["business", "technical"]) {
+    const [file] = await Promise.all([tab.waitForEvent("download"), tab.locator(`#changes-${kind} .btn`).click()]);
+    assert.equal(file.suggestedFilename(), `${kind}-changes-abc1234.png`);
+    const png = readFileSync(await file.path());
+    assert.equal(png.subarray(1, 4).toString(), "PNG");
+    const look = await tab.evaluate(async (data) => {
+      const image = await createImageBitmap(await new Response(Uint8Array.from(atob(data), (one) => one.charCodeAt(0))).blob()), pen = Object.assign(document.createElement("canvas"), { width: image.width, height: image.height }).getContext("2d");
+      pen.drawImage(image, 0, 0);
+      const all = pen.getImageData(0, 0, image.width, image.height).data;
+      let dark = 0;
+      for (let n = 0; n < all.length; n += 4) dark += all[n] < 90;
+      return { width: image.width, corner: [...all.slice(0, 4)], dark: dark / (all.length / 4) };
+    }, png.toString("base64"));
+    assert.ok(look.width >= 1200 && look.dark > 0.005 && look.dark < 0.3, JSON.stringify(look));
+    assert.deepEqual(look.corner, [255, 255, 255, 255]);
+    const drawn = await tab.evaluate(() => window.drawn);
+    assert.match(drawn, /More than 50 lines/);
+    assert.doesNotMatch(drawn, /old\/gone\.py|file4\.py/);
+  }
+  assert.equal(await tab.evaluate(() => window.pwned), undefined);
+  assert.deepEqual(errors, []);
+});
+
 test("a review with almost nothing in it still opens", async () => {
-  const bare = { ...review, layers: [], edges: [], findings: [], tests: [], not_checked: [] };
+  const bare = { ...review, behaviour_changes: [], no_behaviour_changes: { business: "Only `internal` code.", technical: "Nothing calls it." }, layers: [], edges: [], findings: [], tests: [], not_checked: [] };
   writeFileSync(join(folder, "bare.html"), page({ review: bare, uncovered: [], visual: [], files: [{ path: "x.lock", old_path: null, status: "M", added: 1, deleted: 0, kind: "generated", duplicate_of: null, summary: "", needs_reading: false, patch: [], cut: 0 }], pr: { ...pr, checks: [], url: null } }));
   const { tab, errors, slices } = await open({ name: "bare.html" });
   for (const slice of slices) await tab.locator(`#${slice}`).click();
   await tab.keyboard.press("j");
   await tab.locator("#tab-Overview").click();
   assert.match(await tab.locator("#start").textContent(), /No file needs reading/);
+  await tab.locator("#tab-Behaviour").click();
+  assert.match(await tab.locator("#s-Behaviour").innerText(), /No changes\. Only internal code\.[^]*No changes\. Nothing calls it\./);
   assert.deepEqual(errors, []);
 });

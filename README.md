@@ -1,10 +1,10 @@
 # pr-slices
 
-A coding-agent plugin for reviewing pull requests that are too large to read line by line. It can also [split one into small ones](#split-a-pull-request), and [get an app running locally](#get-an-app-running-locally), so there is something to look at. Your agent looks at the change from several angles and puts them on one offline page: scope, architecture map with diffs, a sentence per file, findings, tests, screenshots, and a version you can listen to. You make the decision.
+A coding-agent plugin for reviewing pull requests that are too large to read line by line. It can also [split one into small ones](#split-a-pull-request), and [get an app running locally](#get-an-app-running-locally), so there is something to look at. Your agent looks at the change from several angles and puts them on one offline page: scope, what changes for existing users, architecture map with diffs, a sentence per file, findings, tests, screenshots, and a version you can listen to. You make the decision.
 
 [![Walkthrough of a review page: the verdict, a finding opened at its line, the map, screens at each size, and switching looks and layouts](docs/demo.gif)](https://shrijeeth.github.io/pr-slices/)
 
-**[Open this review yourself](https://shrijeeth.github.io/pr-slices/)**, no install needed. It is this plugin's review of [its own redesign](https://github.com/Shrijeeth/pr-slices/pull/6), just before the fixes it led to: ten findings, tests that were run, and phone, tablet and desktop screens checked by separate critics.
+**[Open this review yourself](https://shrijeeth.github.io/pr-slices/)**, no install needed. It is this plugin's review of [its own redesign](https://github.com/Shrijeeth/pr-slices/pull/6), just before the fixes it led to: twelve findings, what changes for people who used the old page, tests that were run, and phone, tablet and desktop screens checked by separate critics.
 
 It follows the workflow in [How to review AI-generated code (6-Step Guide)](https://www.youtube.com/watch?v=otF2zoef_b4) by YK Sugi (Google Cloud Tech), who compares a large pull request to a watermelon: too big to eat whole, so slice it in a few different ways.
 
@@ -62,6 +62,14 @@ The `local-setup` skill sets up any app on your machine and proves it works. In 
 
 You need Docker with Compose for the services. Microservices are tested on every change, in Docker on Linux: the [template stack](skills/local-setup/assets/stack/compose.yaml) must start, keep its data and hand one service over to your editor. The mobile, desktop and Windows advice comes from official documentation and has not been tested.
 
+## What changes for the people already using it
+
+Code can be correct and tested, and still refuse something that worked yesterday. So every review has a Behaviour slice, before the findings, with a before and after for each change:
+
+- **In two tables.** One says what people will notice, in words that need no code. The other says what callers, services and operators will notice. Each can be saved as an image to share.
+- **With the facts to decide on.** Each row says who is affected, whether it can be switched off, whether the description mentions it, and the lines of old and new code behind it.
+- **Never skipped silently.** The page does not build unless both kinds have rows or a reason. A change that affects everyone and is missing from the description has to be a finding.
+
 ## The page is yours to arrange
 
 Everything switches live, and the page remembers it. Your place and your ticks stay put.
@@ -91,7 +99,7 @@ One thing in the video is left out: rendering the walkthrough as an MP4. The ski
 - **Post, approve or merge by itself.** It drafts `github-review.json` and sends it only when you ask, always as a comment.
 - **Run the pull request's code without asking,** unless you wrote it.
 - **Send your code anywhere extra.** The page makes no network requests; its content policy blocks them. Your agent still sends what it reads to its model, as usual.
-- **Show a review that does not match the code.** The build fails on a missing file summary, an unknown path, a line that does not exist, or a review of an older commit.
+- **Show a review that does not match the code.** The build fails on a missing file summary, a missing answer on behaviour changes, an unknown path, a line that does not exist, or a review of an older commit.
 
 ## How it works
 

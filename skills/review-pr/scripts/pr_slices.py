@@ -136,7 +136,7 @@ def range_facts(base, head):
         print("note: uncommitted changes are not part of this review")
     return {
         "kind": "range", "id": re.sub(r"[^\w.-]+", "-", f"{name}-{base}-{head}"), "repo": name, "url": "",
-        "title": f"{base}...{head}", "body": text(["git", "log", "--format=%s", f"{base_sha}..{head_sha}"]),
+        "title": f"{base}...{head}", "body": text(["git", "log", "--format=%B", f"{base_sha}..{head_sha}"]),
         "author": text(["git", "log", "-1", "--format=%an", head_sha]), "state": "LOCAL",
         "base": text(["git", "merge-base", base_sha, head_sha]), "base_name": base,
         "head": head_sha, "head_name": head, "threads": [], "checks": [],
@@ -364,10 +364,13 @@ RECOMMENDATIONS = ("approve", "approve after fixes", "request changes", "split f
 SEVERITIES = ("high", "medium", "low")
 CONFIDENCE = ("confirmed", "plausible")
 RESULTS = ("passed", "failed", "not run")
+KINDS = ("business", "technical")
+AFFECTS = ("all users", "new feature only")
 SHAPE = {  # field: (type, required)
     "head": (str, True), "summary": (str, True), "recommendation": (str, True), "scope": (dict, True),
     "files": (dict, True), "layers": (list, True), "edges": (list, False), "findings": (list, True),
     "tests": (list, True), "screens": (list, False), "no_screens": (str, False), "listen": (list, True), "not_checked": (list, True),
+    "behaviour_changes": (list, False), "no_behaviour_changes": (dict, False),
 }
 ITEMS = {  # list field: {item field: (type, required)}
     "layers": {"name": (str, True), "files": (list, True)},
@@ -377,6 +380,9 @@ ITEMS = {  # list field: {item field: (type, required)}
     "tests": {"suite": (str, True), "command": (str, True), "result": (str, True), "verifies": (list, True),
               "covers": (list, True)},
     "screens": {"name": (str, True), "image": (str, True), "video": (str, False), "issues": (list, True)},
+    "behaviour_changes": {"kind": (str, True), "where": (str, True), "case": (str, True), "before": (str, True),
+                          "after": (str, True), "affects": (str, True), "switch": (str, True), "stated": (bool, True),
+                          "before_at": (str, False), "after_at": (str, False)},
 }
 
 
@@ -497,7 +503,70 @@ def check_review(review, facts, out):
         errors.append("`listen` needs at least one paragraph")
     if bool(review.get("screens")) == bool((review.get("no_screens") or "").strip()):
         errors.append("give either `screens`, or `no_screens` with the reason there are none")
+    for n, row in enumerate(review.get("behaviour_changes") or []):
+        one_of(row["kind"], KINDS, f"behaviour_changes[{n}]")
+        one_of(row["affects"], AFFECTS, f"behaviour_changes[{n}]")
+        if re.match(r"none([\s.,;:(]|$)", row["switch"].strip(), re.IGNORECASE) and row["switch"].strip().lower() != "none":
+            errors.append(f"behaviour_changes[{n}]: `switch` starts with none; write only `none`, or name what controls the change")
+    check_behaviour(review, facts, out, errors)
     return errors
+
+
+def check_behaviour(review, facts, out, errors):
+    """Both kinds are answered, the evidence exists, and what the description leaves out is a finding."""
+    rows, reasons = review.get("behaviour_changes") or [], review.get("no_behaviour_changes") or {}
+    if check_shape(reasons, {kind: (str, False) for kind in KINDS}, "no_behaviour_changes", errors):
+        for kind in KINDS:
+            if any(row["kind"] == kind for row in rows) == bool((reasons.get(kind) or "").strip()):
+                errors.append(f"give either {kind} rows in `behaviour_changes`, or in `no_behaviour_changes` the reason there are none")
+
+    for n, row in enumerate(rows):
+        where, readable = f"behaviour_changes[{n}]", True
+        for side, end in (("before_at", "base"), ("after_at", "head")):
+            if row.get(side) is None:
+                continue
+            match = re.fullmatch(r"(.+):([1-9]\d*)", row[side])
+            if not match:
+                errors.append(f"{where}.{side}: {row[side]!r} must be path:line")
+                readable = False
+                continue
+            path, line = match.group(1), int(match.group(2))
+            count = lines_at(os.path.join(out, "checkout"), facts[end], path)
+            if count is None:
+                errors.append(f"{where}.{side}: {path!r} is not a file at the {end} commit")
+            elif line > count:
+                errors.append(f"{where}.{side}: {path} has no line {line} at the {end} commit")
+        if row.get("before_at") is None and row.get("after_at") is None:
+            errors.append(f"{where}: give `before_at`, `after_at` or both")
+        elif readable and unmentioned(row) and not answers(row, review, facts):
+            path, line = finding_place(row, facts)
+            errors.append(f"{where}: it affects all users and the description does not mention it, so it needs a finding at {path}"
+                          + (f":{line}" if line else ""))
+
+
+def unmentioned(row):
+    return row["affects"] == "all users" and not row["stated"]
+
+
+def finding_place(row, facts):
+    """Where the finding for a change belongs: its new line, or the file as it is called now when there is no new line."""
+    path, _, line = (row.get("after_at") or row["before_at"]).rpartition(":")
+    if row.get("after_at"):
+        return path, int(line)
+    return {f["old_path"]: f["path"] for f in facts["files"] if f["old_path"]}.get(path, path), None
+
+
+def answers(row, review, facts):
+    path, line = finding_place(row, facts)
+    return [f for f in review["findings"] if f["path"] == path and line in (None, f.get("line"))]
+
+
+def lines_at(checkout, commit, path):
+    """How many lines the file has in that commit, or None when it is not a file there."""
+    try:
+        return len(run(["git", "cat-file", "blob", f"{commit}:{path}"], checkout).splitlines())
+    except Problem:
+        return None
 
 
 def summary_of(path, sentences):
@@ -619,6 +688,8 @@ def page_data(review, facts, out):
         "pr": {k: facts[k] for k in ("repo", "url", "title", "author", "state", "base_name", "head_name", "head",
                                      "threads", "checks")},
         "review": {**review, "screens": screens, "edges": review.get("edges") or [],
+                   "behaviour_changes": review.get("behaviour_changes") or [],
+                   "no_behaviour_changes": review.get("no_behaviour_changes") or {},
                    "findings": [{**f, "in_diff": in_diff(f, known)} for f in review["findings"]]},
         "files": files,
         "brand": brand_color(os.path.join(out, "checkout"), facts["repo"], list(known)),
@@ -653,6 +724,17 @@ def build(args):
     if loose:
         print("files on the map with no connection (add the ones you saw in the code):")
         print("\n".join("  " + path for path in loose))
+    partial = [f"{row['where']}: no {side}" for row in data["review"]["behaviour_changes"]
+               for side in ("before_at", "after_at") if row.get(side) is None]
+    if partial:
+        print("behaviour changes with evidence on only one side (add the other, unless there is none):")
+        print("\n".join("  " + line for line in partial))
+    # Only the place is checked, so show the pairs: a finding about something else can be at the same line.
+    said = [f"{row['where']}, {row['case']}: answered by " + ", ".join(repr(f["title"]) for f in answers(row, review, facts))
+            for row in data["review"]["behaviour_changes"] if unmentioned(row)]
+    if said:
+        print("changes the description does not mention, and the findings that say so (fix any that is about something else):")
+        print("\n".join("  " + line for line in said))
     if data["visual"] and not review.get("screens"):
         print("these files can change what a user sees, but there are no screenshots:")
         print("\n".join("  " + path for path in data["visual"]))
